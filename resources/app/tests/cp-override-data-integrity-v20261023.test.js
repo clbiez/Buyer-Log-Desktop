@@ -230,11 +230,39 @@ test('A3 · saveDateOverrides yalnız dokunulan tarih alanlarını gönderir, ar
     retailDate: null,
     inStoreDate: null,
   });
+});
 
-  // commitCpEditor kaynak sözleşmesi: exfactory ve retail/instore dalları doğru anahtarları geçirir.
-  const commitSrc = extractFunction(APP, 'commitCpEditor');
-  assert.match(commitSrc, /saveDateOverrides\(row,\s*\['Ex-factory'\]\)/);
-  assert.match(commitSrc, /saveDateOverrides\(row,\s*\['Retail Date',\s*'In-Store \(Model Budget\)'\]\)/);
+test('CP / Orders tarih düzenleme ve temizleme yalnız seçili alanı kaydeder ve geri alma geçmişine ekler', () => {
+  const retail = 'Retail Date', mb = 'In-Store (Model Budget)';
+  for (const [kind, key, other] of [['retail', retail, mb], ['instore', mb, retail], ['exfactory', 'Ex-factory', retail]]) {
+    const baseline = new Date(2027, 0, 5);
+    const row = { _id: 1, [key]: baseline, [other]: null };
+    const saves = [], peers = [], history = [];
+    const ctx = {
+      Date, window: {}, state: { cp: { rows: [row] } },
+      isAreaFrozen: () => false, resolveCpEditorRow: () => row,
+      dateValueISO: editor => editor.value, dateOrdinal: () => null,
+      BLRevision: { baselineDate: (_, field) => field === key ? '2027-01-05' : null, isAutomaticExFactory: () => false },
+      toDateOnly: value => new Date(value + 'T00:00:00'), editableValuesEqual: (a,b) => +a === +b,
+      applyFormulas() {}, invalidateUnifiedPriorityDecisions() {}, markDirty() {}, syncCpProductionLogisticSegment() {},
+      syncOrderLinePeersFromCpRow: (_, keys) => peers.push([...keys]),
+      pushUndo: action => history.push(Array.from(action.fields, f => f.key)),
+      saveDateOverrides: (_, keys) => saves.push([...keys]),
+    };
+    vm.runInNewContext(extractFunction(APP, 'commitCpEditor'), ctx);
+    const edit = value => ctx.commitCpEditor({ dataset: { id: '1', key, kind }, value }, { refresh: false });
+    assert.equal(edit('2027-03-15'), true);
+    assert.equal(+row[key], +new Date(2027, 2, 15));
+    assert.equal(row[other], null);
+    const existing = row[other] = new Date(2027, 4, 7);
+    assert.equal(edit('2027-03-15'), false);
+    assert.equal(edit('2027-03-16'), true);
+    assert.equal(row[other], existing);
+    assert.equal(edit(''), true);
+    assert.deepEqual(row[key], baseline);
+    assert.equal(row[other], existing);
+    for (const calls of [saves, peers, history]) assert.deepEqual(calls, [[key], [key], [key]]);
+  }
 });
 
 test('A4 · applyHistoryAction tarih geri/ileri alma işlemlerinde saveDateOverrides çağırır', () => {

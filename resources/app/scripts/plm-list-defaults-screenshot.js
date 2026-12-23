@@ -3,8 +3,7 @@
 // penceresini doğrular ve sürüm notu görselini üretir: Buyer serbest metin
 // değildir; ASAS Buyer kataloğundan seçilir ve varsayılan olarak kullanıcının
 // adı (ASAS yazımıyla) seçili gelir. Ex-Factory · Retail Date · MB Date
-// zinciri (Retail = MB − X hafta, X ▲▼ ile seçilir) eklenen tüm yeni modellere
-// yazılır.
+// tarihleri birbirinden bağımsız olarak yeni modellere yazılır.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { start } = require('./lib/client-performance-app');
 (async () => {
@@ -36,7 +35,6 @@ const { start } = require('./lib/client-performance-app');
       exFactory: document.querySelector('#_kolPlmListExFactory').value,
       retail: document.querySelector('#_kolPlmListRetail').value,
       mb: document.querySelector('#_kolPlmListMbDate').value,
-      weeks: document.querySelector('[data-plmlist-weeks]').value,
       exr: document.querySelector('[data-plmlist-exr] strong').textContent,
       run: document.querySelector('[data-plmlist="run"]').disabled,
       warning: document.querySelector('[data-plmlist-date-warning]').hidden ? '' : document.querySelector('[data-plmlist-date-warning]').textContent,
@@ -44,26 +42,19 @@ const { start } = require('./lib/client-performance-app');
     await typeDate('_kolPlmListExFactory', '01.01.27');
     await typeDate('_kolPlmListMbDate', '15.02.27');
     let d = await dates();
-    assert.deepEqual([d.weeks, d.retail, d.mb, d.exr], ['-2W', '2027-02-01', '2027-02-15', '31 gün'], 'varsayılan -2W: Retail = MB − 2 hafta');
-    // ▲ iki kez: -4W; Retail MB'den yeniden hesaplanır.
-    await page.click('[data-plmlist-weeks-step="1"]'); await page.click('[data-plmlist-weeks-step="1"]');
-    d = await dates();
-    assert.deepEqual([d.weeks, d.retail, d.mb, d.exr], ['-4W', '2027-01-18', '2027-02-15', '17 gün']);
-    // Klavye: ▼ ile -3W, sonra ▲ ile -4W.
-    await page.focus('[data-plmlist-weeks]'); await page.keyboard.press('ArrowDown');
-    assert.equal((await dates()).retail, '2027-01-25');
-    await page.keyboard.press('ArrowUp');
-    // Elle yazım: "6" → -6W, geçersiz "-99W" son değere döner; sonra -4W'ye dönülür.
-    await page.fill('[data-plmlist-weeks]', '6'); await page.locator('[data-plmlist-weeks]').blur();
-    assert.deepEqual([(await dates()).weeks, (await dates()).retail], ['-6W', '2027-01-04']);
-    await page.fill('[data-plmlist-weeks]', '-99W'); await page.locator('[data-plmlist-weeks]').blur();
-    assert.equal((await dates()).weeks, '-6W');
-    await page.fill('[data-plmlist-weeks]', '-4W'); await page.locator('[data-plmlist-weeks]').blur();
-    assert.equal((await dates()).retail, '2027-01-18');
-    // Retail elle girilirse MB = Retail + X hafta.
+    assert.equal(await modal.locator('[data-plmlist-weeks]').count(), 0);
+    assert.deepEqual([d.retail, d.mb, d.exr], ['', '2027-02-15', '—'], 'MB girilince Retail boş kalır');
     await typeDate('_kolPlmListRetail', '11.01.27');
     d = await dates();
-    assert.deepEqual([d.retail, d.mb], ['2027-01-11', '2027-02-08']);
+    assert.deepEqual([d.retail, d.mb, d.exr], ['2027-01-11', '2027-02-15', '10 gün']);
+    await typeDate('_kolPlmListMbDate', '');
+    d = await dates();
+    assert.deepEqual([d.retail, d.mb], ['2027-01-11', ''], 'MB silinince Retail korunur');
+    await typeDate('_kolPlmListMbDate', '16.02.27');
+    await typeDate('_kolPlmListRetail', '');
+    d = await dates();
+    assert.deepEqual([d.retail, d.mb, d.exr], ['', '2027-02-16', '—'], 'Retail silinince MB korunur');
+    await typeDate('_kolPlmListRetail', '11.01.27');
     // Retail Ex-Factory'den önceyse uyarı; geçersiz tarih çalıştırmayı durdurur.
     await typeDate('_kolPlmListExFactory', '20.01.27');
     d = await dates();
@@ -74,12 +65,10 @@ const { start } = require('./lib/client-performance-app');
     await typeDate('_kolPlmListExFactory', '01.01.27');
     await typeDate('_kolPlmListMbDate', '15.02.27');
     d = await dates();
-    assert.deepEqual([d.weeks, d.retail, d.mb, d.exr, d.run, d.warning], ['-4W', '2027-01-18', '2027-02-15', '17 gün', false, '']);
+    assert.deepEqual([d.retail, d.mb, d.exr, d.run, d.warning], ['2027-01-11', '2027-02-15', '10 gün', false, '']);
     const expected = await page.evaluate(() => kolScheduleFromInStoreDate('2027-02-15'));
     const labels = await page.evaluate(() => [...document.querySelectorAll('.plmListDates label>span:first-child, .plmListDateGap small')].map(el => el.textContent.trim()));
     assert.deepEqual(labels, ['Sevk Tarihi', 'Sevk→Retail', 'Retail Tarihi', 'MB Tarihi'], 'Koleksiyon başlıklarıyla aynı adlar; sözlük yeniden yazmaz');
-    const arrows = await page.evaluate(() => { const wrap = document.querySelector('[data-plmlist-weeks]').getBoundingClientRect(); return [...document.querySelectorAll('[data-plmlist-weeks-step]')].every(b => { const r = b.getBoundingClientRect(); return r.top >= wrap.top - 0.5 && r.bottom <= wrap.bottom + 0.5; }); });
-    assert.ok(arrows, '▲▼ okları kutunun içinde');
     await page.evaluate(() => document.querySelectorAll('[data-ui-feedback]').forEach(el => el.remove()));
     await page.mouse.move(5, 5); await page.waitForTimeout(300);
     const screenshot = path.join(__dirname, '../public/release-notes/next-assets/plm-list-defaults.png');
@@ -96,20 +85,20 @@ const { start } = require('./lib/client-performance-app');
     const config = await page.evaluate(() => window.__demoDialog);
     assert.equal(config.defaults.buyer, 'DEMO BUYER');
     assert.equal(config.defaults.exFactory, '2027-01-01');
-    assert.equal(config.defaults.retail, '2027-01-18');
-    assert.equal(config.retailWeeks, 4);
+    assert.equal(config.defaults.retail, '2027-01-11');
+    assert.equal(config.retailWeeks, undefined);
     const rows = await page.evaluate(cfg => ['NAVY', 'ECRU'].map(colour => kolPlmListApplyNewRowValues(kolApplyNewModelDefaults(migrateKolRow({ id: 0, plmId: '1234567', modelKod: 'DM1', colour })), cfg.defaults, {})), config);
     for (const row of rows) {
       assert.equal(row.buyer, 'DEMO BUYER');
       assert.equal(row.exFactory, '2027-01-01');
-      assert.equal(row.retail, '2027-01-18');
+      assert.equal(row.retail, '2027-01-11');
       assert.equal(row.inStore, '2027-02-15');
       assert.equal(row.inStoreWeek, expected.inStoreWeek);
       assert.ok(row.inStoreMonth, 'MB Month MB Date’ten türer');
     }
     const saved = await page.evaluate(() => kolPlmListLoadOptions());
     assert.equal(saved.defaults.exFactory, undefined);
-    assert.equal(saved.retailWeeks, 4, 'hafta farkı bir sonraki açılışta hatırlanır');
+    assert.equal(saved.retailWeeks, undefined);
     const enLabels = await page.evaluate(() => { appLang = 'en'; void showKolPlmListImportDialog({}); const out = [...document.querySelectorAll('.plmListDates label>span:first-child, .plmListDateGap small')].map(el => el.textContent.trim()); document.querySelector('[data-plmlist="cancel"]').click(); appLang = 'tr'; return out; });
     assert.deepEqual(enLabels, ['Ex-Factory', 'Ex→Retail', 'Retail Date', 'MB Date']);
     assert.deepEqual(app.errors, []);

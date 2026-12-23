@@ -7573,19 +7573,13 @@ function setupColBtn(btnId, panelId, tableKey, rerenderFn){
 /* ---------------------------------------------------------------------------
    MANUEL TARİH REVİZYONU — "eski → yeni" gösterimi.
 
-   CP'de Ex-factory / Retail / In-Store tarihleri elle revize edilebiliyor. Bu
-   revizyonlar sunucuya YAZILMIYOR (syncOverrideToServer gövdesinde tarih alanı
-   yok): oturum içi bir "ne olurdu" denemesi. Ama hücre doğrudan değiştiği için
-   verinin nereden nereye geldiği görünmüyordu.
-
    Artık ilk revizyonda satırın o anki (veritabanından gelen) değerleri
    sunucudan _asasExFactory/_asasRetailDate/_asasInStore olarak geliyor ve
    etkilenen her hücre "eski → yeni" biçiminde çiziliyor.
    Değer orijinaline geri döndürülürse ok kendiliğinden kayboluyor.
 
-   Etkilenen hücreler: elle girilen tarihin kendisi, retail↔in-store eşleşmesi
-   (biri değişince diğeri ±14 gün kayıyor) ve applyFormulas'ın yeniden hesapladığı
-   türev alanlar (Priority, Ex→Retail, LT).
+   Yalnız düzenlenen tarih ve applyFormulas'ın yeniden hesapladığı türev
+   alanlar (Priority, Ex→Retail, LT) etkilenir.
 --------------------------------------------------------------------------- */
 // Karşılaştırma mantığı public/revision-display.js içinde (testli); burada
 // yalnız hücrenin nasıl çizildiği kalır.
@@ -15694,10 +15688,12 @@ function commitCpEditor(t, options={}){
   // onay sonrası kayıtlar DOM editörü değildir ve zaten denetlenmiştir.
   if(t._exfCalendarPending)return false;
   if(t._nativeDateInput && ['exfactory','retail','instore'].includes(kind) && exfCalendarGate(t))return false;
-  if(kind==='exfactory'){
-    if(BLRevision.isAutomaticExFactory(row))return false;
-    if(dateOrdinal(row['Buying Son Onay Tarihi'])!=null){
-      showToast(appLang==='en'?'Ex-Factory from loading approval is read-only.':'Yükleme onayından gelen Ex-Factory salt okunur.');return false;
+  if(kind==='exfactory'||kind==='retail'||kind==='instore'){
+    if(kind==='exfactory'){
+      if(BLRevision.isAutomaticExFactory(row))return false;
+      if(dateOrdinal(row['Buying Son Onay Tarihi'])!=null){
+        showToast(appLang==='en'?'Ex-Factory from loading approval is read-only.':'Yükleme onayından gelen Ex-Factory salt okunur.');return false;
+      }
     }
     const prev = row[key];
     let next = null;
@@ -15710,34 +15706,10 @@ function commitCpEditor(t, options={}){
     if(editableValuesEqual(prev,next)) return false;
     row[key] = next;
     if(kind==='exfactory')syncCpProductionLogisticSegment(row);
-    applyFormulas(row); invalidateUnifiedPriorityDecisions('cp-exfactory-edit'); markDirty(id);
-    syncOrderLinePeersFromCpRow(row, ['Ex-factory'], {render:refresh});
+    applyFormulas(row); invalidateUnifiedPriorityDecisions(kind==='exfactory'?'cp-exfactory-edit':'cp-target-date-edit'); markDirty(id);
+    syncOrderLinePeersFromCpRow(row, [key], {render:refresh});
     pushUndo({id,mergeKey:t.dataset.historySession||null,fields:[{key, prev, next}]});
-    saveDateOverrides(row, ['Ex-factory']);
-    if(refresh) refreshRowEverywhere(id);
-    return true;
-  }
-  if(kind==='retail' || kind==='instore'){
-    let d = null;
-    const isoVal=dateValueISO(t); if(isoVal){ const [y,mo,da] = isoVal.split('-').map(Number); d = new Date(y,mo-1,da); }
-    // Boşaltma = revizyonu kaldır. Retail ile In-Store birbirine bağlı olduğu için
-    // ikisi birden veritabanındaki orijinallerine döner.
-    const cleared = (d==null);
-    const other = kind==='retail' ? 'In-Store (Model Budget)' : 'Retail Date';
-    if(cleared) d = toDateOnly(BLRevision.baselineDate(row,key));
-    const fields = [];
-    const prevMain = row[key];
-    const prevOther = row[other];
-    const nextOther = cleared
-      ? toDateOnly(BLRevision.baselineDate(row,other))
-      : (d ? addDays(d, cpLinkedDateOffset(kind)) : null);
-    if(editableValuesEqual(prevMain,d) && editableValuesEqual(prevOther,nextOther)) return false;
-    row[key] = d; fields.push({key, prev:prevMain, next:d});
-    row[other]=nextOther; fields.push({key:other, prev:prevOther, next:nextOther});
-    applyFormulas(row); invalidateUnifiedPriorityDecisions('cp-target-date-edit'); markDirty(id);
-    syncOrderLinePeersFromCpRow(row, ['Retail Date', 'In-Store (Model Budget)'], {render:refresh});
-    pushUndo({id,mergeKey:t.dataset.historySession||null,fields});
-    saveDateOverrides(row, ['Retail Date', 'In-Store (Model Budget)']);
+    saveDateOverrides(row, [key]);
     if(refresh) refreshRowEverywhere(id);
     return true;
   }
@@ -15880,17 +15852,11 @@ function cpFlowFocusClick(event,table,tableKey,rerender){
   cell.querySelector(`.cpFlowWhyBtn[data-seg="${CSS.escape(pick.dataset.seg||'')}"]`)?.focus({preventScroll:true});
   return true;
 }
-// Retail ve MB aynı işlemde değişir. Kullanıcının girdiği tarihle birlikte
-// diğer alana yazılacak tarihi de aynı kuralla kontrol et.
-function cpLinkedDateOffset(kind){return kind==='retail' ? 14 : -14;}
 function cpCalendarChecks(row,kind,iso){
   const runtime=window.BLProductionCalendarRuntime;
   if(kind==='exfactory')return [{label:'Ex-Factory',country:runtime.rowCountry(row,'cp'),makers:runtime.rowMakers(row,'cp'),iso}];
   const retail=appLang==='en'?'Retail Date':'Retail Tarihi',mb=appLang==='en'?'MB Date':'MB Tarihi';
-  return [
-    {label:kind==='retail'?retail:mb,country:'',iso},
-    {label:kind==='retail'?mb:retail,country:'',iso:window.BLProductionCalendar.addDays(iso,cpLinkedDateOffset(kind))}
-  ];
+  return [{label:kind==='retail'?retail:mb,country:'',iso}];
 }
 function cpCalendarWarnings(checks){
   const runtime=window.BLProductionCalendarRuntime;
@@ -15939,7 +15905,7 @@ function exfCalendarGate(editor){
   })();
   return true;
 }
-// Yapıştırma önizlemesinde de doğrudan ve bağlı tarihler için aynı uyarı.
+// Yapıştırma önizlemesinde de girilen tarihler için aynı uyarı.
 async function exfCalendarPasteConflicts(ops){
   const runtime=window.BLProductionCalendarRuntime,out=new Map();
   if(!runtime)return out;
@@ -20778,9 +20744,9 @@ async function applyCpGridPaste(plan,range){
       return current&&lineKeyOfRow(current)===key&&current._canEdit!==false&&JSON.stringify(current)===before&&cpPasteTarget(current,op.column)===op.target;
     });
     const items=snapshots.map(({op,key,value})=>({key:key+'|'+op.column.k,label:String(op.row['Order Code'])+' · '+op.column.k+(calendarConflicts.has(op)?' · ⚠ '+calendarConflicts.get(op):''),before:value,after:cpPastePreviewText(op.target,op.column,op.value)}));
-    const calendarHint=calendarConflicts.size?(appLang==='en'?` Calendar warnings for ${calendarConflicts.size} edits (⚠), including linked dates. You can still save.`:` Bağlı tarihler dahil ${calendarConflicts.size} değişiklikte takvim uyarısı var (⚠). Kaydedebilirsiniz.`):'';
+    const calendarHint=calendarConflicts.size?(appLang==='en'?` Calendar warnings for ${calendarConflicts.size} edits (⚠). You can still save.`:` ${calendarConflicts.size} değişiklikte takvim uyarısı var (⚠). Kaydedebilirsiniz.`):'';
     const receipt=await window.BLBulkOperations.run({module:plan.clipboardModule||'cp',owner,expected:{orders:revision,suppFob},title:plan.clipboardModule==='orders'?(appLang==='en'?'Orders paste preview':'Siparişler yapıştırma önizlemesi'):(appLang==='en'?'CP paste preview':'CP yapıştırma önizlemesi'),counts:plan,items,guard,
-      hint:(appLang==='en'?'Date dependencies follow the same rules as cell editing.':'Tarih bağımlılıkları hücre düzenlemeyle aynı kuralları izler.')+calendarHint,
+      hint:(appLang==='en'?'Retail and MB dates are pasted independently.':'Retail ve MB tarihleri ayrı ayrı yapıştırılır.')+calendarHint,
       async send(){
         cpBulkInFlight=true;
         let result,prepared,capture;
@@ -32267,7 +32233,7 @@ function kolSetModelSharedField(row,key,value){
   // while only row[key] changed and the next render would resurrect old data.
   return kolWriteGroupedStorageValue(row,key,value);
 }
-function kolApplyInStoreScheduleFields(row,schedule,{preserveKeys=null,applyRetail=true}={}){
+function kolApplyInStoreScheduleFields(row,schedule,{preserveKeys=null}={}){
   if(!row||!schedule)return {row,changed:0};
   const preserve=preserveKeys instanceof Set?preserveKeys:new Set(Array.isArray(preserveKeys)?preserveKeys:[]);
   let current=row,changed=0;
@@ -32281,21 +32247,11 @@ function kolApplyInStoreScheduleFields(row,schedule,{preserveKeys=null,applyReta
   setScheduleField('inStoreWeek',schedule.inStoreWeek);
   setScheduleField('inStoreMonth',kolMonthDisplay(schedule.inStoreMonth));
   setScheduleField('inStore',schedule.inStore);
-  if(applyRetail&&!preserve.has('retail')){
-    current=kolRows.find(item=>Number(item.id)===Number(row.id))||current;
-    const finalInStore=toISODate(kolEffectiveValue(current,'inStore'));
-    if(finalInStore&&!kolCellLinkedToModel(current,'retail')){
-      const before=kolEffectiveValue(current,'retail');
-      kolApplyInStoreRetailDependency(current,finalInStore);
-      current=kolRows.find(item=>Number(item.id)===Number(row.id))||current;
-      if(!editableValuesEqual(before,kolEffectiveValue(current,'retail')))changed++;
-    }
-  }
   return {row:current,changed};
 }
 // MB Date (inStore) kaynak tarihtir: değiştiğinde MB Week/Month, tarihin düştüğü
 // LCW Merch Calendar haftasından yeniden türetilir; yazılan tarihin kendisi korunur.
-// Takvim dışı tarihte dönem alanlarına dokunulmaz, yalnız Perakende bağımlılığı uygulanır.
+// Takvim dışı tarihte dönem alanlarına dokunulmaz.
 function kolScheduleFromInStoreDate(value){
   const iso=toISODate(value);if(!iso)return null;
   return kolScheduleFromWeekMonday(window.BLDateDimension?.parseDate?.(iso)||iso);
@@ -32303,16 +32259,8 @@ function kolScheduleFromInStoreDate(value){
 function kolApplyInStoreDateSchedule(row,inStoreValue,{preserveKeys=null}={}){
   const keep=new Set(preserveKeys instanceof Set?preserveKeys:(Array.isArray(preserveKeys)?preserveKeys:[]));keep.add('inStore');
   const schedule=kolScheduleFromInStoreDate(inStoreValue);
-  if(schedule)return kolApplyInStoreScheduleFields(row,schedule,{preserveKeys:keep,applyRetail:!keep.has('retail')});
-  let changed=0;
-  const iso=toISODate(inStoreValue);
-  if(iso&&!keep.has('retail')&&!kolCellLinkedToModel(row,'retail')){
-    const before=kolEffectiveValue(row,'retail');
-    kolApplyInStoreRetailDependency(row,iso);
-    const current=kolRows.find(item=>Number(item.id)===Number(row.id))||row;
-    if(!editableValuesEqual(before,kolEffectiveValue(current,'retail')))changed++;
-  }
-  return {row:kolRows.find(item=>Number(item.id)===Number(row.id))||row,changed};
+  if(!schedule)return {row,changed:0};
+  return kolApplyInStoreScheduleFields(row,schedule,{preserveKeys:keep});
 }
 function kolApplyInStoreSchedule(row,schedule){
   if(!row||!schedule||!kolCanEditRow(row))return false;
@@ -35398,30 +35346,6 @@ function kolExToRetailDays(row){
   if(isNaN(a) || isNaN(b)) return '';
   return Math.round((b-a)/86400000);
 }
-function kolAddDaysISO(iso, days){
-  const d = coerceDateLoose(iso); if(!d) return '';
-  d.setDate(d.getDate()+days);
-  return toISODate(d);
-}
-
-// Collection tarih bağımlılığı için tek kanonik yol: Mağazaya Giriş değişirse
-// Perakende mevcut kuraldaki gibi 14 gün önceye çekilir. Sevk Tarihi bu zincirin
-// parçası değildir; kullanıcıya ait manuel alan olarak yalnız kendi edit akışıyla yazılır.
-function kolSetDependentGroupedField(row,key,value){
-  // A derived/dependent write must respect the exact same cell ownership as a
-  // direct editor. If this child field is still linked, keep inheriting it; if
-  // it is explicitly colour-specific update its override; parent edits continue
-  // through shared model state.
-  if(kolCellLinkedToModel(row,key))return row;
-  return kolSetModelSharedField(row,key,value);
-}
-function kolApplyInStoreRetailDependency(row,inStoreIso,setField=kolSetDependentGroupedField){
-  if(!row||!inStoreIso)return false;
-  const retail=kolAddDaysISO(inStoreIso,-BLBusinessRules.RETAIL_TO_MB_DAYS);if(!retail)return false;
-  if(typeof setField==='function')setField(row,'retail',retail);
-  else row.retail=retail;
-  return true;
-}
 function kolFormatMoneyDisplay(v){
   if(v==null || v==='') return '';
   const n = kolParseMoneyNum(v);
@@ -36714,7 +36638,7 @@ function kolDescriptorByKey(key){
   return kolDescriptorCatalog().get(key)||{kind:'synthetic',k:key,label:key};
 }
 // Görünüm (gizli/görünür sütun) yalnız ÇİZİMİ belirler. Yazma kuralları, düzenlenebilirlik,
-// modele bağlılık ve bağımlı alan (örn. Model Budget Week → In Store → Retail) kararları
+// modele bağlılık ve bağımlı alan (örn. Model Budget Week → In Store) kararları
 // sütun gizli olsa bile aynı alan tanımını kullanmalıdır; aksi halde gizli alan sessizce
 // salt okunur sayılır ve bağımlı değer eski kalır.
 function kolFieldDescriptorByKey(key){
@@ -37592,11 +37516,8 @@ function commitKolEditor(el, options={}){
   if(['season','country','licensor','lisans'].includes(k)){
     if(kolApplyRulePricing(row)) needsRerender=true;
   }
-  // Mağazaya Giriş → Perakende (14 gün önce). Mağazaya Giriş ister doğrudan
-  // düzenlensin ister dönem seçicisinden gelsin aynı helper kullanılır. Sevk Tarihi
-  // Collection'da user-owned'dır ve hiçbir dependency tarafından yazılmaz.
   if(k==='inStore'){
-    // MB Date → MB Week/Month (+ Perakende) tek yerden türetilir.
+    // MB Date yalnız MB Week/Month alanlarını belirler.
     if(val&&!deferDependencies)kolApplyInStoreDateSchedule(row,val);
     needsRerender=true;
   }
@@ -38823,12 +38744,11 @@ function kolSpreadsheetBatchEdit(operations,summary={}){
       if(info.driver){
         const schedule=info.driver.key==='inStoreMonth'?kolScheduleFromMonthCode(info.driver.value):kolScheduleFromWeekCode(info.driver.value);
         if(schedule){
-          const applied=kolApplyInStoreScheduleFields(row,schedule,{preserveKeys:preserve,applyRetail:true});
+          const applied=kolApplyInStoreScheduleFields(row,schedule,{preserveKeys:preserve});
           dependentChanged+=applied.changed||0;row=applied.row||row;
         }
       }else if(preserve.has('inStore')){
-        // MB Date yapıştırıldı/yazıldı: aynı satırda açıkça yazılmayan MB Week/Month
-        // ve Perakende bu tarihten türetilir (açık yazılan alanlar korunur).
+        // Yalnız aynı satırda açıkça yazılmayan MB Week/Month alanlarını türet.
         const finalInStore=toISODate(kolEffectiveValue(row,'inStore'));
         if(finalInStore){
           const applied=kolApplyInStoreDateSchedule(row,finalInStore,{preserveKeys:preserve});
@@ -41002,7 +40922,7 @@ function kolPlmPendingSave(list){
   return items;
 }
 function kolPlmListLoadOptions(){
-  const fallback={existingMode:'ask',colourMode:'each',language:appLang==='en'?'en':'tr',downloadFile:false,retailWeeks:kolPlmListRetailWeeks(null),defaults:{status:'',buyer:'',note:''}};
+  const fallback={existingMode:'ask',colourMode:'each',language:appLang==='en'?'en':'tr',downloadFile:false,defaults:{status:'',buyer:'',note:''}};
   try{
     const raw=JSON.parse(BLStorage.getItem(KOL_PLM_LIST_OPTIONS_KEY)||'null');
     if(!raw||typeof raw!=='object')return fallback;
@@ -41011,17 +40931,15 @@ function kolPlmListLoadOptions(){
       colourMode:raw.colourMode==='single'?'single':'each',
       language:raw.language==='en'?'en':raw.language==='tr'?'tr':fallback.language,
       downloadFile:raw.downloadFile===true,
-      retailWeeks:kolPlmListRetailWeeks(raw.retailWeeks),
       defaults:{status:norm(raw.defaults&&raw.defaults.status),buyer:norm(raw.defaults&&raw.defaults.buyer),note:norm(raw.defaults&&raw.defaults.note)},
     };
   }catch(_){return fallback;}
 }
 function kolPlmListSaveOptions(options){
   // Ex-Factory / Retail / MB tarihleri listeye özeldir; saklanırsa sonraki liste ya da
-  // bekleyenlerin otomatik yeniden denemesi eski tarihi sessizce yazardı. Retail–MB
-  // hafta farkı ise kullanıcı tercihidir ve hatırlanır.
+  // bekleyenlerin otomatik yeniden denemesi eski tarihi sessizce yazardı.
   const defaults=options.defaults||{};
-  try{BLStorage.setItem(KOL_PLM_LIST_OPTIONS_KEY,JSON.stringify({existingMode:options.existingMode,colourMode:options.colourMode,language:options.language,downloadFile:Boolean(options.downloadFile),retailWeeks:kolPlmListRetailWeeks(options.retailWeeks),defaults:{status:defaults.status||'',buyer:defaults.buyer||'',note:defaults.note||''}}));}catch(_){}
+  try{BLStorage.setItem(KOL_PLM_LIST_OPTIONS_KEY,JSON.stringify({existingMode:options.existingMode,colourMode:options.colourMode,language:options.language,downloadFile:Boolean(options.downloadFile),defaults:{status:defaults.status||'',buyer:defaults.buyer||'',note:defaults.note||''}}));}catch(_){}
 }
 /* Buyer yalnız ASAS Buyer kataloğundan (ya da kullanıcının kendi adından)
    seçilir; serbest metin yazılmaz. Kullanıcının adı ASAS'ta farklı yazımla
@@ -41058,19 +40976,6 @@ function kolPlmListFieldLabel(fieldId){
   const field=kolImportFields().find(item=>item.id===fieldId);
   return field?field.label:fieldId;
 }
-/* Yeni modeller için tarih zinciri: Ex-Factory · Retail Date · MB Date.
-   Retail = MB − X hafta (X kullanıcı seçer; varsayılan iş kuralı RETAIL_TO_MB_DAYS).
-   MB Week/Month, MB Date'ten hücre düzenlemesiyle aynı LCW Merch Calendar
-   kuralıyla türetilir. */
-const KOL_PLM_LIST_RETAIL_WEEKS_MAX=12;
-function kolPlmListRetailWeeks(value){
-  const fallback=Math.round(BLBusinessRules.RETAIL_TO_MB_DAYS/7);
-  if(value===null||value===undefined||value==='')return fallback;
-  const n=Number(value);
-  return Number.isInteger(n)&&n>=0&&n<=KOL_PLM_LIST_RETAIL_WEEKS_MAX?n:fallback;
-}
-function kolPlmListRetailFromMb(mbIso,weeks){return mbIso?kolAddDaysISO(mbIso,-7*kolPlmListRetailWeeks(weeks)):'';}
-function kolPlmListMbFromRetail(retailIso,weeks){return retailIso?kolAddDaysISO(retailIso,7*kolPlmListRetailWeeks(weeks)):'';}
 function kolPlmListDaysBetween(fromIso,toIso){
   const from=coerceDateLoose(fromIso),to=coerceDateLoose(toIso);if(!from||!to)return null;
   return Math.round((Date.UTC(to.getFullYear(),to.getMonth(),to.getDate())-Date.UTC(from.getFullYear(),from.getMonth(),from.getDate()))/86400000);
@@ -42047,13 +41952,12 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
             <label><span data-no-i18n>${escapeHtml(en?'Ex-Factory':'Sevk Tarihi')}</span><input type="date" id="_kolPlmListExFactory" data-plmlist-date="exFactory"></label>
             <span class="plmListDateGap" data-plmlist-exr data-no-i18n title="${escapeHtml(en?'Days from Ex-Factory to Retail Date':'Sevk Tarihi ile Retail Tarihi arasındaki gün')}"><small>${escapeHtml(en?'Ex→Retail':'Sevk→Retail')}</small><strong>—</strong></span>
             <label><span data-no-i18n>${escapeHtml(en?'Retail Date':'Retail Tarihi')}</span><input type="date" id="_kolPlmListRetail" data-plmlist-date="retail"></label>
-            <span class="plmListWeekStep" data-no-i18n title="${escapeHtml(en?'Retail Date = MB Date minus this many weeks':'Retail Tarihi = MB Tarihi eksi bu kadar hafta')}"><input type="text" role="spinbutton" inputmode="numeric" autocomplete="off" maxlength="4" data-plmlist-weeks aria-valuemin="0" aria-valuemax="${KOL_PLM_LIST_RETAIL_WEEKS_MAX}" aria-valuenow="${options.retailWeeks}" aria-label="${escapeHtml(en?'Weeks from Retail Date to MB Date':'Retail Tarihi ile MB Tarihi arasındaki hafta')}" value="-${options.retailWeeks}W"><span class="plmListWeekArrows"><button type="button" class="iconbtn" tabindex="-1" data-plmlist-weeks-step="1" aria-label="${escapeHtml(en?'One more week':'Bir hafta artır')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 5 4 0 8 5Z" fill="currentColor"/></svg></button><button type="button" class="iconbtn" tabindex="-1" data-plmlist-weeks-step="-1" aria-label="${escapeHtml(en?'One week less':'Bir hafta azalt')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 0 4 5 8 0Z" fill="currentColor"/></svg></button></span></span>
             <label><span data-no-i18n>${escapeHtml(en?'MB Date':'MB Tarihi')}</span><input type="date" id="_kolPlmListMbDate" data-plmlist-date="mb"></label>
           </div>
           <div class="plmListWide plmExistingWarning" data-plmlist-date-warning hidden></div>
           <label class="plmListWide"><span>${escapeHtml(en?'Notes':'Notlar')}</span><input type="text" maxlength="400" data-plmlist-def="note" value="${escapeHtml(options.defaults.note)}" placeholder="${escapeHtml(en?'e.g. SS27 Drop 2 · new quotation':'ör. SS27 Drop 2 · Yeni teklif')}"></label>
         </div>
-        <div class="muted">${escapeHtml(en?'Defaults and file columns are written to every newly added model; existing rows keep their Buyer Log data. Retail Date = MB Date minus the chosen weeks; MB Week and Month follow the LCW Merch Calendar.':'Varsayılanlar ve dosya sütunları eklenen tüm yeni modellere yazılır; mevcut satırların Buyer Log verisi korunur. Retail Tarihi = MB Tarihi eksi seçilen hafta; MB Hafta ve Ay LCW Merch Calendar’a göre gelir.')}</div>
+        <div class="muted">${escapeHtml(en?'Defaults and file columns apply only to new models. Enter Retail and MB dates separately. MB week and month follow the LCW Merch Calendar.':'Varsayılanlar ve dosya sütunları yalnızca yeni modellere uygulanır. Retail ve MB tarihlerini ayrı girin. MB haftası ve ayı LCW Merch Calendar’a göre belirlenir.')}</div>
       </div>
       <div class="verHistFoot"><button type="button" class="tbtn" data-plmlist="cancel">${escapeHtml(en?'Cancel':'Vazgeç')}</button><button type="button" class="tbtn primary" data-plmlist="run" disabled></button></div>
     </div>`;
@@ -42061,12 +41965,10 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
     const statsHost=modal.querySelector('[data-plmlist-stats]'),issuesHost=modal.querySelector('[data-plmlist-issues]'),pendingHost=modal.querySelector('[data-plmlist-pending]');
     const runBtn=modal.querySelector('[data-plmlist="run"]'),fileInput=modal.querySelector('[data-plmlist-file]'),extrasHost=modal.querySelector('[data-plmlist-extras]');
     let tab='paste',fileState=null,aiNote='',current={ids:[],invalid:[],duplicates:[],valuesById:{}};
-    let retailWeeks=kolPlmListRetailWeeks(options.retailWeeks),dateInvalid=false;
+    let dateInvalid=false;
     const dateNative=key=>modal.querySelector({exFactory:'#_kolPlmListExFactory',retail:'#_kolPlmListRetail',mb:'#_kolPlmListMbDate'}[key]);
     const dateValue=key=>toISODate(dateNative(key)?.value)||'';
-    const setDate=(key,iso)=>{const native=dateNative(key);if(!native)return;native.value=iso||'';syncEnhancedDateDisplay(native);};
     const dateWarningHost=modal.querySelector('[data-plmlist-date-warning]'),exrHost=modal.querySelector('[data-plmlist-exr] strong');
-    const weekStep=modal.querySelector('.plmListWeekStep'),weeksInput=modal.querySelector('[data-plmlist-weeks]');
     const renderDates=()=>{
       // Geçersiz yazımda tarih bileşeni olay yaymaz ve eski değeri tutar; görünen
       // metin esas alınır ki eski tarih sessizce yazılmasın.
@@ -42075,44 +41977,15 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
       const days=kolPlmListDaysBetween(dateValue('exFactory'),dateValue('retail'));
       exrHost.textContent=days==null?'—':(en?`${days} days`:`${days} gün`);
       exrHost.parentElement.classList.toggle('isNegative',days!=null&&days<0);
-      if(document.activeElement!==weeksInput)weeksInput.value=`-${retailWeeks}W`;weeksInput.setAttribute('aria-valuenow',String(retailWeeks));
       const warnings=[];
       if(dateInvalid)warnings.push(en?'Enter valid dates (DD.MM.YY).':'Geçerli tarih girin (GG.AA.YY).');
       if(days!=null&&days<0)warnings.push(en?'Retail Date is before Ex-Factory.':'Retail Tarihi, Sevk Tarihi’nden önce.');
       dateWarningHost.textContent=warnings.join(' ');dateWarningHost.hidden=!warnings.length;
     };
-    // Değişmez: Retail = MB − X hafta. MB ya da X değişince Retail, Retail elle
-    // değişince MB yeniden hesaplanır.
-    const onDateChange=key=>{
-      if(key==='mb'&&dateValue('mb'))setDate('retail',kolPlmListRetailFromMb(dateValue('mb'),retailWeeks));
-      else if(key==='mb'&&!norm(dateNative('mb')?._dateDisplayInput?.value))setDate('retail','');
-      if(key==='retail'&&dateValue('retail'))setDate('mb',kolPlmListMbFromRetail(dateValue('retail'),retailWeeks));
-      else if(key==='retail'&&!norm(dateNative('retail')?._dateDisplayInput?.value))setDate('mb','');
-      renderDates();refresh();
-    };
-    const setWeeks=next=>{
-      next=Math.max(0,Math.min(KOL_PLM_LIST_RETAIL_WEEKS_MAX,next));if(next===retailWeeks)return;
-      retailWeeks=next;
-      if(dateValue('mb'))setDate('retail',kolPlmListRetailFromMb(dateValue('mb'),retailWeeks));
-      renderDates();refresh();
-    };
-    const stepWeeks=delta=>{setWeeks(retailWeeks+delta);weeksInput.value=`-${retailWeeks}W`;};
     // Tarih bileşeni geçersiz yazımda olay yaymaz: odak çıkışı ve Enter sonrası yeniden denetlenir.
     const recheckDates=event=>{if(event.target.closest?.('.plmListDates'))setTimeout(()=>{if(!settled){renderDates();refresh();}},0);};
     modal.addEventListener('focusout',recheckDates);
     modal.addEventListener('keydown',event=>{if(event.key==='Enter')recheckDates(event);},true);
-    weekStep.addEventListener('click',event=>{const button=event.target.closest('[data-plmlist-weeks-step]');if(button)stepWeeks(Number(button.dataset.plmlistWeeksStep));});
-    weeksInput.addEventListener('keydown',event=>{
-      const delta={ArrowUp:1,ArrowDown:-1}[event.key];
-      if(delta){event.preventDefault();stepWeeks(delta);}
-    });
-    // Elle yazım: "-4W", "4", "-4" kabul edilir; geçersiz yazım son değere döner.
-    weeksInput.addEventListener('change',()=>{
-      const m=/^\s*-?\s*(\d{1,2})\s*[wW]?\s*$/.exec(weeksInput.value);
-      const n=m?Number(m[1]):NaN;
-      if(Number.isInteger(n)&&n<=KOL_PLM_LIST_RETAIL_WEEKS_MAX)setWeeks(n);
-      weeksInput.value=`-${retailWeeks}W`;
-    });
     textArea.value=api.uniqueIds(initialIds).join('\n');
     const chosenExtras=()=>fileState?fileState.layout.extras.filter(extra=>modal.querySelector(`[data-plmlist-extra="${extra.index}"]`)?.checked):[];
     const compute=()=>{
@@ -42161,8 +42034,7 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
     modal.addEventListener('input',event=>{if(event.target===textArea){aiNote='';refresh();}});
     modal.addEventListener('change',event=>{
       if(event.target.matches('[data-plmlist-extra]'))refresh();
-      const dateKey=event.target.dataset&&event.target.dataset.plmlistDate;
-      if(dateKey)onDateChange(dateKey);
+      if(event.target.dataset?.plmlistDate){renderDates();refresh();}
       if(event.target===fileInput){
         const file=fileInput.files&&fileInput.files[0];fileInput.value='';
         if(!file)return;
@@ -42215,7 +42087,6 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
           colourMode:read('colourMode').value,
           language:read('language').value,
           downloadFile:read('downloadFile').checked,
-          retailWeeks,
           defaults:{
             status:norm(modal.querySelector('[data-plmlist-def="status"]').value),
             buyer:kolPlmListAllowedBuyer(modal.querySelector('[data-plmlist-def="buyer"]').value),

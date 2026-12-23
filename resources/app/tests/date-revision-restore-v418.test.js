@@ -106,8 +106,8 @@ test('Ex→Retail revizyon gösterimi TROY köprüsü olmadan düz değer çizer
 
 test('hücre boşaltılınca geri konan değer gün bazlı tarihe çevriliyor', () => {
   const html = (fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf-8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf-8'));
-  assert.ok(html.includes("next = toDateOnly(BLRevision.baselineDate(row,key))"),
-    'Ex-factory boşaltmasında temel gün bazına indirgenmeli');
-  assert.ok(html.includes("d = toDateOnly(BLRevision.baselineDate(row,key))"),
-    'Retail/In-Store boşaltmasında da aynısı geçerli');
+  const commit = html.slice(html.indexOf('function commitCpEditor('), html.indexOf('function cpCalendarChecks('));
+  assert.match(commit, /if\(kind==='exfactory'\|\|kind==='retail'\|\|kind==='instore'\)\{[\s\S]*?if\(next==null\) next = toDateOnly\(BLRevision.baselineDate\(row,key\)\)/,
+    'Ex-factory, Retail ve In-Store aynı gün bazlı geri yükleme yolunu kullanmalı');
+  assert.doesNotMatch(commit, /baselineDate\(row,other\)/);
 });
