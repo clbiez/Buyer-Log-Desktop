@@ -280,7 +280,7 @@ test('Ex-F. iki ülkeyi, Retail ve MB yalnız Türkiye genelindeki resmi tatille
   assert.match(rt.calendarLegendHtml('BD', ['2027-05-19']), /Bangladeş.*Türkiye/s);
 });
 
-test('aynı yıldaki tatiller tek istekte toplanır, Retail/MB yıl sınırında bağlı tarihi de kontrol eder', async () => {
+test('aynı yıldaki tatiller tek istekte toplanır, Retail/MB yalnız girilen tarihi kontrol eder', async () => {
   const requests = [];
   const listeners = new Set();
   const rt = loadRuntime([
@@ -298,16 +298,20 @@ test('aynı yıldaki tatiller tek istekte toplanır, Retail/MB yıl sınırında
   const row = { _id: 1, country: 'BD' };
   const app = read('public/app-main.js');
   const ctx = { appLang: 'en', state: { cp: { rows: [row] } }, window: { BLProductionCalendar: PC, BLProductionCalendarRuntime: rt } };
-  vm.runInNewContext(app.slice(app.indexOf('function cpLinkedDateOffset('), app.indexOf('function bindEditHandlers(')), ctx);
+  vm.runInNewContext(app.slice(app.indexOf('function cpCalendarChecks('), app.indexOf('function bindEditHandlers(')), ctx);
   const ops = [
-    { row, target: 'retail', value: '2026-12-18' }, // MB 1 Ocak
-    { row, target: 'instore', value: '2027-01-15' }, // Retail 1 Ocak
+    { row, target: 'retail', value: '2026-12-18' }, // 14 gün sonrası tatil
+    { row, target: 'instore', value: '2027-01-15' }, // 14 gün öncesi tatil
     { row, target: 'retail', value: '2026-12-16' }, // yalnız BD tatil
     { row, target: 'exfactory', value: '2026-12-16' },
+    { row, target: 'retail', value: '2027-01-01' },
+    { row, target: 'instore', value: '2027-01-01' },
   ];
   const out = await ctx.exfCalendarPasteConflicts(ops);
-  assert.match(out.get(ops[0]), /MB Date.*2027-01-01.*New Year/);
-  assert.match(out.get(ops[1]), /Retail Date.*2027-01-01.*New Year/);
+  assert.equal(out.has(ops[0]), false);
+  assert.equal(out.has(ops[1]), false);
+  assert.match(out.get(ops[4]), /Retail Date.*2027-01-01.*New Year/);
+  assert.match(out.get(ops[5]), /MB Date.*2027-01-01.*New Year/);
   assert.equal(out.has(ops[2]), false);
   assert.match(out.get(ops[3]), /Bangladesh.*Victory Day/);
   assert.equal(requests.filter(url => url.includes('holidays')).length, 1);

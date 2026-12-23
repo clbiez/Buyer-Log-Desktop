@@ -1,18 +1,12 @@
 /* ---------------------------------------------------------------------------
    MANUEL TARİH REVİZYONU — karşılaştırma mantığı.
 
-   CP'de Ex-factory / Retail / In-Store tarihleri elle revize edilebiliyor. Bu
-   revizyonlar sunucuya YAZILMIYOR (syncOverrideToServer gövdesinde tarih alanı
-   yok): oturum içi bir "ne olurdu" denemesi. Ama hücre doğrudan değiştiği için
-   verinin nereden nereye geldiği görünmüyordu.
-
    Bu modül, hangi hücrenin revize edildiğini ve orijinal değerin ne olduğunu
    belirler. Hücrenin nasıl çizildiği (rozet, tarih biçimi, ok) index.html'de
    kalır; buradaki mantık saf ve testlidir.
 
    Etkilenen alanlar:
      · elle girilen tarihin kendisi,
-     · retail ↔ in-store eşleşmesi (biri değişince diğeri ±14 gün kayar),
      · applyFormulas'ın yeniden hesapladığı türevler: Priority, Ex→Retail, LT.
 --------------------------------------------------------------------------- */
 (function (global) {

@@ -214,19 +214,16 @@ test('PLM ID listesi: ASAS’ta olmayan kullanıcı adı yine varsayılan seçen
   assert.match(APP, /<select data-plmlist-def="buyer"/);
 });
 
-test('PLM ID listesi: Ex-Factory / Retail / MB eklenen tüm yeni modellere yazılır; Retail = MB − X hafta', () => {
+test('PLM ID listesi: Ex-Factory / Retail / MB eklenen tüm yeni modellere bağımsız yazılır', () => {
   const vm = require('node:vm');
   const pick = name => { const start = APP.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return APP.slice(start, APP.indexOf('\nfunction ', start + 10)); };
   const stored = {};
-  const iso = d => d.toISOString().slice(0, 10);
   const ctx = {
-    appLang: 'tr', KOL_PLM_LIST_OPTIONS_KEY: 'k', KOL_PLM_LIST_RETAIL_WEEKS_MAX: 12,
-    BLBusinessRules: { RETAIL_TO_MB_DAYS: 14 },
+    appLang: 'tr', KOL_PLM_LIST_OPTIONS_KEY: 'k',
     BLStorage: { setItem: (key, value) => { stored[key] = value; } },
     norm: value => String(value ?? '').trim(),
     toISODate: value => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? String(value) : ''),
     coerceDateLoose: value => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? new Date(`${value}T00:00:00`) : null),
-    kolAddDaysISO: (value, days) => { const d = new Date(`${value}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return iso(d); },
     kolMonthCode: value => (/^\d{6}$/.test(String(value ?? '')) ? String(value) : ''),
     kolMonthDisplay: code => `AY ${code}`,
     kolScheduleFromInStoreDate: value => (value === '2027-02-15' ? { inStoreWeek: '2027-07', inStoreMonth: '202702' } : null),
@@ -235,22 +232,20 @@ test('PLM ID listesi: Ex-Factory / Retail / MB eklenen tüm yeni modellere yazı
     PLM_MANAGED_FIELDS: () => [], kolPlmNormalizeId: value => String(value),
   };
   vm.createContext(ctx);
-  vm.runInContext(['kolPlmListRetailWeeks', 'kolPlmListRetailFromMb', 'kolPlmListMbFromRetail', 'kolPlmListDaysBetween', 'kolPlmListMbSchedule', 'kolPlmListApplyNewRowValues', 'kolPlmListSaveOptions'].map(pick).join('\n'), ctx);
-  assert.equal(ctx.kolPlmListRetailWeeks(undefined), 2, 'varsayılan X iş kuralından: 14 gün = 2 hafta');
-  assert.equal(ctx.kolPlmListRetailWeeks(13), 2, 'aralık dışı X reddedilir');
-  assert.equal(ctx.kolPlmListRetailWeeks(0), 0);
-  assert.equal(ctx.kolPlmListRetailFromMb('2027-02-15', 4), '2027-01-18');
-  assert.equal(ctx.kolPlmListMbFromRetail('2027-01-18', 4), '2027-02-15');
+  vm.runInContext(['kolPlmListDaysBetween', 'kolPlmListMbSchedule', 'kolPlmListApplyNewRowValues', 'kolPlmListSaveOptions'].map(pick).join('\n'), ctx);
+  assert.doesNotMatch(APP, /data-plmlist-weeks|kolPlmListRetailFromMb|kolPlmListMbFromRetail/);
   assert.equal(ctx.kolPlmListDaysBetween('2027-01-01', '2027-01-18'), 17);
   assert.equal(ctx.kolPlmListDaysBetween('2027-01-18', '2027-01-01'), -17);
   const mb = ctx.kolPlmListMbSchedule('2027-02-15');
   assert.deepEqual({ ...mb }, { inStore: '2027-02-15', inStoreWeek: '2027-07', inStoreMonth: '202702' });
   assert.deepEqual({ ...ctx.kolPlmListMbSchedule('2030-01-07') }, { inStore: '2030-01-07', inStoreWeek: '', inStoreMonth: '' }, 'takvim dışı MB tarihi yine yazılır');
-  const defaults = { exFactory: '2027-01-01', retail: '2027-01-18', mb };
+  const defaults = { exFactory: '2027-01-01', retail: '2027-01-19', mb };
+  assert.equal(ctx.kolPlmListApplyNewRowValues({}, { mb }, {}).retail, undefined);
+  assert.equal(ctx.kolPlmListApplyNewRowValues({}, { retail: defaults.retail }, {}).inStore, undefined);
   for (const row of [{ plmId: '1' }, { plmId: '2', colour: 'NAVY' }]) {
     ctx.kolPlmListApplyNewRowValues(row, defaults, {});
     assert.equal(row.exFactory, '2027-01-01');
-    assert.equal(row.retail, '2027-01-18', 'seçilen hafta farkıyla Retail, 14 gün kuralıyla ezilmez');
+    assert.equal(row.retail, defaults.retail);
     assert.equal(row.inStore, '2027-02-15');
     assert.equal(row.inStoreWeek, '2027-07');
     assert.equal(row.inStoreMonth, 'AY 202702');
@@ -261,6 +256,6 @@ test('PLM ID listesi: Ex-Factory / Retail / MB eklenen tüm yeni modellere yazı
   ctx.kolPlmListSaveOptions({ existingMode: 'ask', colourMode: 'each', language: 'tr', downloadFile: false, retailWeeks: 4, defaults: { status: 'S', buyer: 'B', note: 'N', ...defaults } });
   const saved = JSON.parse(stored.k);
   assert.deepEqual(saved.defaults, { status: 'S', buyer: 'B', note: 'N' }, 'listeye özel tarihler saklanmaz');
-  assert.equal(saved.retailWeeks, 4, 'hafta farkı tercihi hatırlanır');
+  assert.equal(saved.retailWeeks, undefined, 'eski hafta farkı tercihi saklanmaz');
   assert.doesNotMatch(APP, /data-plmlist-mb=/, 'MB Hafta/Ay ayrı giriş alanı yok');
 });

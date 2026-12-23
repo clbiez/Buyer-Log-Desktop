@@ -201,7 +201,7 @@ test('CP bağlantıları: hücre işareti, takvim lejantı, kayıt onayı ve yap
   assert.match(commit, /if\(t\._exfCalendarPending\)return false;/, 'güvenlik ağı yolları onayı atlayamaz');
 
   assert.match(app, /const calendarConflicts=await exfCalendarPasteConflicts\(plan\.ops\);/);
-  assert.match(app, /hint:\(appLang==='en'\?'Date dependencies follow the same rules as cell editing\.':'Tarih bağımlılıkları hücre düzenlemeyle aynı kuralları izler\.'\)\+calendarHint/);
+  assert.match(app, /hint:\(appLang==='en'\?'Retail and MB dates are pasted independently\.':'Retail ve MB tarihleri ayrı ayrı yapıştırılır\.'\)\+calendarHint/);
   assert.match(app, /if\(area==='productionCalendar'\)return Promise\.resolve\(window\.BLProductionCalendarRuntime\?\.reloadSettings\?\.\(\)\);/);
 });
 

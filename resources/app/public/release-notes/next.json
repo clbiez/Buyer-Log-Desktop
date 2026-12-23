@@ -31,6 +31,25 @@
       }
     },
     {
+      "id": "independent-retail-mb-dates",
+      "type": "improvement",
+      "module": {
+        "tr": "CP, Siparişler ve Koleksiyon",
+        "en": "CP, Orders and Collection"
+      },
+      "title": {
+        "tr": "Retail ve MB tarihlerini ayrı girin",
+        "en": "Enter Retail and MB dates separately"
+      },
+      "body": {
+        "tr": "Bir tarihi değiştirdiğinizde veya temizlediğinizde diğeri aynı kalır. İki haftalık otomatik hesaplama, toplu yapıştırma ve PLM liste aktarımı için de kaldırıldı.",
+        "en": "Changing or clearing one date leaves the other unchanged. The automatic two-week adjustment has also been removed from bulk paste and PLM list imports."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "quotation-main-option-gap",
       "type": "improvement",
       "module": {
