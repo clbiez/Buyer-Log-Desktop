@@ -218,17 +218,34 @@
   }
   function setDetailView(req,view){if(!req)return;state.detailViews[req.id]=view==='list'?'list':'matrix';store.set(VIEW_KEY,state.detailViews);}
 
-  /* Alternatif fiyat rozeti hücrenin sol üst köşesinde, fiyat metninin üstündeki
-     boşluktadır (hücre taşanı kırptığı ve üst şerit ilk satırda sabit başlığın
-     altında kaldığı için hücre dışına çıkmaz). Alternatif varsa daima görünür;
-     yoksa düzenleme yetkisinde yalnız üzerine gelince / odakta "+" çıkar. */
-  function optionBadgeHtml(line,label,canEdit){
+  // Etiket, hücredeki ana fiyatı tanımlar. Alternatiflerin sırası ana fiyat
+  // değiştiğinde değişebilir, bu yüzden sıradan bir opsiyon adı üretmeyiz.
+  function optionSummary(line,value){
+    if(!line.options?.length)return null;
     const list=E.lineOptions(line);
-    if(!list.length&&!canEdit)return '';
-    const main=`${clean(line.priceLabel)||L('Ana teklif','Main offer')}: ${E.price(line.price)!=null?money(E.price(line.price)):'—'}`;
-    const tip=list.length?[main,...list.map((option,i)=>`${option.label||L(`Opsiyon ${i+1}`,`Option ${i+1}`)}: ${option.value!=null?money(option.value):(option.price||'—')}${option.note?` · ${option.note}`:''}`)].join('\n'):L('Alternatif fiyat ekle (O)','Add alternative price (O)');
-    return `<button type="button" class="pdOptBadge${list.length?' hasOptions':''}" data-pd-options="${esc(line.id)}" tabindex="-1" title="${esc(tip)}" aria-label="${esc(L(`${label}: alternatif fiyatlar (${list.length})`,`${label}: alternative prices (${list.length})`))}">${list.length?esc(L(`OPS ${list.length}`,`OPT ${list.length}`)):esc(L('+ OPS','+ OPT'))}</button>`;
+    if(!list.length)return null;
+    const name=clean(line.priceLabel)||L('Ana teklif','Main offer');
+    const role=L('ANA','MAIN'),caption=list.length===1?'Alt.':`Min. (${list.length})`;
+    const lowest=list.reduce((min,item)=>item.value!=null?Math.min(min,item.value):min,Infinity);
+    // Görünen iki tutarı sent olarak çıkar, eşit fiyatlarda −0,00 gösterme.
+    const cents=n=>Math.round((n+Number.EPSILON)*100);
+    const diff=value!=null&&Number.isFinite(lowest)?cents(lowest)-cents(value):null;
+    const gap=diff==null?'—':(diff>0?'+':diff<0?'−':'')+kmoney(Math.abs(diff)/100);
+    return {list,name,role,caption,gap,text:`${role} · ${name} · ${caption} ${gap}`};
   }
+  function optionBadgeHtml(line,label,canEdit,summary,value){
+    if(!summary&&!canEdit)return '';
+    const add=L('Alternatif fiyat ekle (O)','Add alternative price (O)');
+    if(!summary)return `<button type="button" class="pdOptBadge" data-pd-options="${esc(line.id)}" tabindex="-1" title="${esc(add)}" aria-label="${esc(label+' · '+add)}">${esc(L('+ OPS','+ OPT'))}</button>`;
+    const {list,name,role,caption,gap,text}=summary;
+    const main=`${L('Ana fiyat','Main price')} · ${name}: ${kmoney(value)}${clean(line.priceNote)?' · '+clean(line.priceNote):''}`;
+    const tip=[main,...list.map((option,i)=>{
+      const alt=option.label||L(`Opsiyon ${i+1}`,`Option ${i+1}`);
+      return `${L('Alternatif','Alternative')} · ${alt}: ${option.value!=null?kmoney(option.value):(option.price||'—')}${option.note?' · '+option.note:''}`;
+    })].join('\n');
+    return `<button type="button" class="pdOptBadge hasOptions" data-pd-options="${esc(line.id)}" tabindex="-1" data-tip="${esc(main)}" title="${esc(tip)}" aria-label="${esc(label+' · '+text)}">${role} <b>${esc(name)}</b></button><span class="pdOptGap" data-caption="${caption}" title="${esc(text)}">${gap}</span>`;
+  }
+
   /* Ekip görünürlüğü (v2026-11-29): fiyat rakamının altı fiyatı giren kişinin
      renginde; üzerine gelince / odakta baş harf (data-who, ayrı DOM düğümü yok),
      başlıkta ad ve saat. Kaynak Fiyat Defteri'nin son geçerli
@@ -288,14 +305,16 @@
     const newerName=newer?newerRecordName(newer):'';
     const historyTag=newer?`<span class="pdHistoryTag" title="${esc(L(`Geçmiş fiyat — güncel kayıt: ${newerName}. Buradaki değişiklik Koleksiyon fiyatını etkilemez.`,`Price history — current record: ${newerName}. Edits here do not change the Collection price.`))}">${esc(L('GEÇMİŞ','HISTORY'))}</span>`:'';
     const carriedTag=!newer&&carried?`<span class="pdCarriedTag" title="${esc(L('Önceki teklif kaydından taşındı; revize edilene kadar bu etiket kalır','Carried from the previous quotation record; stays until revised'))}">${esc(L('ÖNCEKİ','PREVIOUS'))}</span>`:'';
+    const summary=optionSummary(line,value);
+    const optionClass=summary?' pdWithOptions'+(isAppr||historyTag||carriedTag?' pdOptionStatus':''):'';
     const whoText=who?L(`Fiyatı giren: ${who.name}`,`Price entered by: ${who.name}`):'';
-    return `<td class="${classes}" data-pd-line="${esc(line.id)}"${who?` data-team-color="${who.color}"`:''}>
+    return `<td class="${classes}${optionClass}" data-pd-line="${esc(line.id)}"${who?` data-team-color="${who.color}"`:''}>
       <div class="pdCellTop">${prev!=null?`<s class="pdPrev" title="${esc(L('Önceki teklif','Previous offer'))}">${esc(kplain(prev))}</s>`:''}${isBest?`<span class="pdBestTag${ctx.moved?' isMoved':''}">${esc(L('EN İYİ','BEST'))}</span>`:''}${isAppr?`<span class="pdApprovedTag">${esc(L('ONAYLI','APPROVED'))}</span>`:''}</div>
       <div class="pdCellMain">
-        <input type="text" inputmode="decimal" class="pdCellInput" data-pd-input="${esc(line.id)}" data-r="${ctx.mi}" data-c="${ctx.ci}" value="${esc(value!=null?kplain(value):clean(line.price))}" placeholder="—" aria-label="${esc((isAppr?L('Onaylı · ','Approved · '):'')+L(`${label} teklif fiyatı`,`${label} quotation price`)+(E.lineOptions(line).length?L(` · ${E.lineOptions(line).length} alternatif fiyat`,` · ${E.lineOptions(line).length} alternative prices`):'')+(who?` · ${whoText}`:''))}" ${ctx.canEdit&&!dropped?'':'disabled'}>
+        <input type="text" inputmode="decimal" class="pdCellInput" data-pd-input="${esc(line.id)}" data-r="${ctx.mi}" data-c="${ctx.ci}" value="${esc(value!=null?kplain(value):clean(line.price))}" placeholder="—" aria-label="${esc((isAppr?L('Onaylı · ','Approved · '):'')+L(`${label} teklif fiyatı`,`${label} quotation price`)+(summary?' · '+summary.text:'')+(who?` · ${whoText}`:''))}" ${ctx.canEdit&&!dropped?'':'disabled'}>
         <button type="button" class="pdApprove${isAppr?' isOn':''}" data-pd-approve="${esc(line.id)}" tabindex="-1" aria-pressed="${isAppr?'true':'false'}" ${ctx.canEdit&&!dropped&&value!=null?'':'disabled'} title="${esc(isAppr?L('Onayı kaldır (A)','Remove approval (A)'):L('Onayla (A)','Approve (A)'))}" aria-label="${esc((isAppr?L('Onayı kaldır: ','Remove approval: '):L('Onayla: ','Approve: '))+label)}"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></button>
       </div>
-      <div class="pdCellOpt"${who?` data-who="${esc(who.initials)}"`:''}>${optionBadgeHtml(line,label,ctx.canEdit)}</div>${isAppr?`<span class="pdApprovedMark" aria-hidden="true">${esc(L('ONAYLI','APPROVED'))}</span>`:''}${historyTag}${carriedTag}
+      <div class="pdCellOpt"${who?` data-who="${esc(who.initials)}"`:''}>${optionBadgeHtml(line,label,ctx.canEdit,summary,value)}</div>${isAppr?`<span class="pdApprovedMark" aria-hidden="true">${esc(L('ONAYLI','APPROVED'))}</span>`:''}${historyTag}${carriedTag}
       <div class="pdCellNote">${outlier?esc(L('Olağan dışı · emin misin?','Unusual · are you sure?')):(dropped?esc(L('Drop','Dropped')):(neg&&neg.rounds>1?esc(L(`${neg.rounds} tur · ${pctText(neg.gainPct)}`,`${neg.rounds} rounds · ${pctText(neg.gainPct)}`)):''))}</div>
     </td>`;
   }
@@ -683,7 +702,7 @@
     parts.push(...context.extra.map(key=>clipboardLabel(Q().fieldValue(req,model.first,key)||'—')+'\t'));
     for(const name of matrix.manufacturers){
       const line=model.cell(name);if(!line){parts.push(canEdit?'\n—\n':'—\n');continue;}
-      const value=E.price(line.price),options=E.lineOptions(line),badge=options.length?L(`OPS ${options.length}`,`OPT ${options.length}`):(canEdit?L('+ OPS','+ OPT'):'');
+      const value=E.price(line.price),summary=optionSummary(line,value),badge=summary?clipboardLabel(summary.text):(canEdit?L('+ OPS','+ OPT'):'');
       parts.push((value!=null?kplain(value):(clean(line.price).replace(/[\r\n]/g,'')||'—'))+'\n\n'+(badge?badge+'\n':''));
     }
     if(other.length){const offers=other.map(card=>model.cell(card.name)).filter(line=>line&&!line.dropped&&E.price(line.price)!=null).sort((a,b)=>E.price(a.price)-E.price(b.price));parts.push((offers[0]?kmoney(E.price(offers[0].price))+'\n'+clipboardLabel(offers[0].manufacturer):'—')+'\n');}
@@ -813,6 +832,13 @@
           if(index>=0){const imageGap=cell.classList.contains('pdModelCell')&&part.startsWith('\n')?1:0,lines=part.slice(imageGap).split('\n'),base=imageGap+lines.slice(0,index).reduce((sum,line)=>sum+line.length+1,0);if(node===blocks)return Math.min(part.length,base);prefix.selectNodeContents(field);prefix.setEnd(node,position);return Math.min(part.length,base+clipboardLabel(prefix.toString()).length);}
         }
         if(node===cell)return position===0?0:part.length;
+        // Kısmi kopyada görünür ad ve fark, düz metindeki ayraçlardan sonra başlar.
+        const field=opt&&element.closest('.pdOptBadge b,.pdOptGap');
+        if(field){
+          const start=field.classList.contains('pdOptGap')?part.lastIndexOf(clipboardLabel(field.textContent)):part.indexOf(' · ')+3;
+          prefix.selectNodeContents(field);prefix.setEnd(node,position);
+          return Math.min(part.length,Math.max(0,start)+clipboardLabel(prefix.toString()).length);
+        }
         prefix.selectNodeContents(opt||cell);prefix.setEnd(node,position);
         return Math.min(part.length,clipboardLabel(prefix.toString()).length+(opt?part.indexOf('\n\n')+2:0));
       };
@@ -1826,5 +1852,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{matrixRowsHtml,supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
 })();

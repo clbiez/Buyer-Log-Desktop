@@ -239,6 +239,7 @@ test('liste görünümü alternatifleri teklif fiyatının altında gösterir ve
     'const qMoneyDisplay=v=>qMoneyNumber(v).toFixed(2);',
     "const qLang=(tr)=>tr;const qEsc=v=>String(v).replace(/[&<>\"']/g,c=>'&#'+c.charCodeAt(0)+';');",
     functionSource(QUOTES, 'qNormalizeOptions'),
+    functionSource(QUOTES, 'qOptionDetails'),
     functionSource(QUOTES, 'qOptionsMarkup'),
     'return qOptionsMarkup;',
   ].join('\n');
@@ -246,7 +247,8 @@ test('liste görünümü alternatifleri teklif fiyatının altında gösterir ve
   const item = { id: 'l1', price: '4.15', priceLabel: 'Standart', options: [{ id: 'o1', label: 'Opsiyon 1', price: '3.85', note: '160 gr' }, { id: 'o2', label: '', price: '3.95', note: '' }] };
   const html = run(item, true, true);
   assert.match(html, /data-quote-options="l1"/);
-  assert.match(html, />OPS 2</);
+  assert.match(html, />ANA · Standart</);
+  assert.match(html, /Ana fiyat · Standart/);
   assert.match(html, /Opsiyon 1 \$3\.85 · Opsiyon 2 \$3\.95/);
   assert.match(html, /Standart: \$4\.15/);
   assert.doesNotMatch(run(item, true, false), /data-quote-options/, 'masa yüklü değilse yalnız özet');

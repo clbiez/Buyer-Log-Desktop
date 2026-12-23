@@ -2266,6 +2266,11 @@
     const byId=new Map(req.items.map(item=>[item.id,item]));
     table.querySelectorAll('[data-quote-line]').forEach(row=>{
       const item=byId.get(row.dataset.quoteLine);if(!item||item.modelKey!==modelKey)return;
+      const options=item.options?.length&&row.querySelector('.quotationOptions.hasOptions');
+      if(options){
+        options.title=qOptionDetails(item,item.options).tip;
+        options.querySelector('button')?.setAttribute('aria-label',options.title);
+      }
       const bestCell=row.querySelector('[data-quote-best]');if(bestCell)bestCell.innerHTML=qBestMarkup(req,item);
       const delta=qTargetDelta(qItemTargetPrice(req,item),item.price),deltaEl=row.querySelector('.quotationPriceDelta');
       if(deltaEl){
@@ -2507,15 +2512,20 @@
   /* Liste görünümü: satırın alternatif fiyatları teklif fiyatının altında özetlenir
      (sütun düzeni sabit kalır). Düzenleme Fiyat Masası'nın ortak alternatif
      panelinden yapılır; masa yüklü değilse yalnız okunur özet gösterilir. */
+  function qOptionDetails(item,list){
+    const money=value=>qValidPrice(value)?`$${qMoneyDisplay(value)}`:(qNorm(value)||'—');
+    const labelOf=(option,i)=>option.label||qLang(`Opsiyon ${i+1}`,`Option ${i+1}`);
+    const name=qNorm(item.priceLabel)||qLang('Ana teklif','Main offer');
+    const tip=list.length?[`${qLang('Ana fiyat','Main price')} · ${name}: ${money(item.price)}${qNorm(item.priceNote)?` · ${qNorm(item.priceNote)}`:''}`,...list.map((option,i)=>`${qLang('Alternatif','Alternative')} · ${labelOf(option,i)}: ${money(option.price)}${option.note?` · ${option.note}`:''}`)].join('\n'):qLang('Alternatif fiyat ekle','Add alternative price');
+    const summary=list.map((option,i)=>`${labelOf(option,i)} ${money(option.price)}`).join(' · ');
+    return {name,tip,summary};
+  }
   function qOptionsMarkup(item,canEdit){
     const list=qNormalizeOptions(item.options),canOpen=typeof window.BLPricingDesk?.openOptions==='function';
     if(!list.length&&!(canEdit&&canOpen))return '';
-    const money=value=>qValidPrice(value)?`$${qMoneyDisplay(value)}`:(qNorm(value)||'—');
-    const labelOf=(option,i)=>option.label||qLang(`Opsiyon ${i+1}`,`Option ${i+1}`);
-    const tip=list.length?[`${qNorm(item.priceLabel)||qLang('Ana teklif','Main offer')}: ${money(item.price)}${qNorm(item.priceNote)?` · ${qNorm(item.priceNote)}`:''}`,...list.map((option,i)=>`${labelOf(option,i)}: ${money(option.price)}${option.note?` · ${option.note}`:''}`)].join('\n'):qLang('Alternatif fiyat ekle','Add alternative price');
-    const badge=list.length?qLang(`OPS ${list.length}`,`OPT ${list.length}`):qLang('+ OPS','+ OPT');
-    const summary=list.map((option,i)=>`${labelOf(option,i)} ${money(option.price)}`).join(' · ');
-    const control=canOpen?`<button type="button" class="pdOptBadge${list.length?' hasOptions':''}" data-quote-options="${qEsc(item.id)}" aria-label="${qEsc(qLang(`Alternatif fiyatlar (${list.length})`,`Alternative prices (${list.length})`))}">${qEsc(badge)}</button>`:`<span class="pdOptBadge hasOptions">${qEsc(badge)}</span>`;
+    const {name,tip,summary}=qOptionDetails(item,list);
+    const badge=list.length?qLang(`ANA · ${name}`,`MAIN · ${name}`):qLang('+ OPS','+ OPT');
+    const control=canOpen?`<button type="button" class="pdOptBadge${list.length?' hasOptions':''}" data-quote-options="${qEsc(item.id)}" aria-label="${qEsc(tip)}">${qEsc(badge)}</button>`:`<span class="pdOptBadge hasOptions">${qEsc(badge)}</span>`;
     return `<div class="quotationOptions${list.length?' hasOptions':''}" title="${qEsc(tip)}">${control}${list.length?`<span class="quotationOptionsText">${qEsc(summary)}</span>`:''}</div>`;
   }
   function qRenderDetail(){

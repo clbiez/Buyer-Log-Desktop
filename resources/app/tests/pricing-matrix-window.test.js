@@ -1,11 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const E=require('../public/pricing-desk-engine'),source=fs.readFileSync(path.join(__dirname,'../public/pricing-desk.js'),'utf8');
-function desk(canEdit=true,thumb=''){const window={BLPricingDeskEngine:E,BL_QUOTATIONS:{desk:{canEdit:()=>canEdit,findRow:()=>null,itemCategory:()=> 'Demo Knit',itemTarget:()=>10,itemFabric:()=>'',ownerLabel:()=>'',imageSrc:()=>'',thumb:()=>thumb}}},c={window,document:{addEventListener(){},getElementById:()=>null},BLStorage:{getItem:()=>null,setItem(){}},appLang:'tr'};vm.createContext(c);vm.runInContext(source,c);return window.BLPricingDesk._test;}
+function desk(canEdit=true,thumb='',lang='tr'){const window={BLPricingDeskEngine:E,BL_QUOTATIONS:{desk:{requests:()=>[],canEdit:()=>canEdit,findRow:()=>null,itemCategory:()=> 'Demo Knit',itemTarget:()=>10,itemFabric:()=>'',ownerLabel:()=>'',imageSrc:()=>'',thumb:()=>thumb}}},c={window,document:{addEventListener(){},getElementById:()=>null},BLStorage:{getItem:()=>null,setItem(){}},appLang:lang};vm.createContext(c);vm.runInContext(source,c);return window.BLPricingDesk._test;}
 function request(){return {id:'window',source:'collection',manufacturers:[{name:'A'},{name:'B'}],items:Array.from({length:150},(_,m)=>[{id:'a'+m,modelKey:'m'+m,modelCode:'MODEL-'+m,manufacturer:'A',price:m?'9':'',options:m?[]:[{id:'opt',price:'8'}]},{id:'b'+m,modelKey:'m'+m,modelCode:'MODEL-'+m,manufacturer:'B',price:'11',dropped:m===60}]).flat()};}
 test('full model copy includes every row, empty input placeholder and native option label order',()=>{
  const api=desk(),req=request(),layout=E.supplierLayout(E.supplierScorecards(req),true),matrix={...E.requestMatrix(req),manufacturers:layout.visible.map(s=>s.name)},text=api.matrixClipboardText(req,{matrix,layout,canEdit:true});
- assert.match(text,/MODEL-0\n/);assert.match(text,/MODEL-149\n/);assert.match(text,/—\n\nOPS 1\n/);assert.equal((text.match(/MODEL-\d+\n/g)||[]).length,150);
+ assert.match(text,/MODEL-0\n/);assert.match(text,/MODEL-149\n/);assert.match(text,/—\n\nANA · Ana teklif · Alt\. —\n/);assert.equal((text.match(/MODEL-\d+\n/g)||[]).length,150);
  assert.equal(req.items[0].price,'');
 });
 test('model copy collapses HTML whitespace, preserves NBSP and keeps readonly missing-cell separators',()=>{
@@ -46,4 +46,29 @@ test('server acknowledgements replace item objects without leaving the view on s
  const current=api.matrixCurrent(view);assert.equal(current.models[60].modelKey,'m60');assert.equal(current.models[60].cell('A').price,'4.25');
  assert.equal(api.matrixPasteTargets(req,current,60,0,'7\t8')[0].line,req.items.find(line=>line.id==='a60'));
  assert.equal(api.matrixCurrent(view),current,'unchanged item arrays reuse the current grouping');
+});
+
+test('main option, signed alternative gap and detail follow the active price across languages and copy',()=>{
+ const api=desk(false,'','en'),req=request(),line=req.items[0];
+ req.items=req.items.slice(0,2);
+ Object.assign(line,{price:'2,35',priceLabel:'Option 2',priceNote:'Cotton & linen',options:[{label:'Option 1',price:'2.45',note:'230 gsm'}]});
+ const matrix={...E.requestMatrix(req),manufacturers:['A','B']},ctx={matrix,other:[],canEdit:false};
+ const render=()=>api.matrixRowsHtml(req,matrix,ctx);
+ const html=render();
+ assert.match(html,/MAIN · Option 2/);
+ assert.match(html,/Main price · Option 2: \$2,35 · Cotton &amp; linen/);
+ assert.match(html,/Alternative · Option 1: \$2,45 · 230 gsm/);
+ assert.match(html,/\+\$0,10/);
+ assert.match(api.matrixClipboardText(req,ctx),/2,35\n\nMAIN · Option 2 · Alt\. \+\$0,10/);
+ assert.doesNotMatch(html,/OPT 1/);
+ Object.assign(line,{price:'2.45',priceLabel:'Option 1',options:[{price:'2,35',label:'Option 2'}]});
+ assert.match(render(),/−\$0,10/);
+ assert.match(desk(true).matrixRowsHtml(req,matrix,ctx),/ANA · Option 1/);
+ line.options.push({label:'<script>',price:'2.10'},{note:'No price'});
+ const many=render();
+ assert.match(many,/Min\. \(3\)/);assert.match(many,/−\$0,35/);
+ assert.match(many,/&lt;script&gt;/);assert.doesNotMatch(many,/<script>/);
+ line.options=[{price:'2,45'}];assert.match(render(),/Alt\. \$0,00/);
+ line.options=[{note:'Waiting'}];assert.match(render(),/Alt\. —/);
+ line.options=[];assert.doesNotMatch(render(),/pdOptGap/);
 });
