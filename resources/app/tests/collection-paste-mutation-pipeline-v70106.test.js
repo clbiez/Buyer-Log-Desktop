@@ -54,8 +54,8 @@ test('multi-cell paste applies explicit values first, recomputes dependencies af
   assert.match(batch,/const explicitByRow=new Map\(\),periodByRow=new Map\(\)/);
   assert.ok(batch.indexOf('for(const op of validated)')<batch.indexOf('for(const info of periodByRow.values())'),'dependency pass must run after explicit writes');
   assert.match(batch,/preserve=explicitByRow\.get\(rowId\)\|\|new Set\(\)/);
-  assert.match(batch,/kolApplyInStoreScheduleFields\(row,schedule,\{preserveKeys:preserve,applyRetail:true\}\)/);
-  // MB Date yapıştırması aynı satırda MB Week/Month ve Perakende'yi türetir; açık yazılanlar korunur.
+  assert.match(batch,/kolApplyInStoreScheduleFields\(row,schedule,\{preserveKeys:preserve\}\)/);
+  // MB Date yapıştırması aynı satırda MB Week/Month alanlarını türetir; açık yazılanlar korunur.
   assert.match(batch,/else if\(preserve\.has\('inStore'\)\)/);
   assert.match(batch,/kolApplyInStoreDateSchedule\(row,finalInStore,\{preserveKeys:preserve\}\)/);
   assert.doesNotMatch(batch,/shipment|sevk/i,'paste dependency transaction must never auto-fill Shipment Date');
@@ -70,8 +70,6 @@ test('period helper makes manual Month and pasted Month converge to the same fin
     const kolSetModelSharedField=deps.kolSetModelSharedField;
     const editableValuesEqual=deps.editableValuesEqual;
     const kolMonthDisplay=deps.kolMonthDisplay;
-    const toISODate=deps.toISODate;
-    const kolApplyInStoreRetailDependency=deps.kolApplyInStoreRetailDependency;
     ${source}
     return kolApplyInStoreScheduleFields;
   `);
@@ -85,13 +83,8 @@ test('period helper makes manual Month and pasted Month converge to the same fin
       kolSetModelSharedField:(r,k,v)=>{r[k]=v;return r;},
       editableValuesEqual:(a,b)=>String(a??'')===String(b??''),
       kolMonthDisplay:v=>String(v)==='202705'?'May 2027':String(v||''),
-      toISODate:v=>String(v||''),
-      kolApplyInStoreRetailDependency:(r,iso)=>{
-        const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-14);
-        r.retail=d.toISOString().slice(0,10);return true;
-      },
     });
-    helper(row,schedule,{preserveKeys:preserve,applyRetail:true});
+    helper(row,schedule,{preserveKeys:preserve});
     return row;
   };
 
@@ -110,18 +103,10 @@ test('period helper makes manual Month and pasted Month converge to the same fin
     shipmentDate:row.shipmentDate,
   });
   assert.deepEqual(businessRelevant(pasteResult),businessRelevant(manualResult));
-  assert.equal(pasteResult.retail,'2027-04-12');
+  assert.equal(pasteResult.inStore,'2027-04-26');
+  assert.equal(pasteResult.retail,'');
+  assert.equal(run({...initial,retail:'2027-03-15'},schedule,new Set()).retail,'2027-03-15');
   assert.equal(pasteResult.shipmentDate,'KEEP');
-});
-
-test('explicit multi-column Retail wins over period recomputation',()=>{
-  const helper=between(APP,'function kolApplyInStoreScheduleFields(','function kolApplyInStoreSchedule(row,schedule){');
-  assert.match(helper,/!preserve\.has\('retail'\)/);
-  const batch=between(APP,'function kolSpreadsheetBatchEdit(','function kolSpreadsheetSetColumnWidth');
-  assert.match(batch,/explicitByRow\.get\(rowId\)/);
-  const dateHelper=between(APP,'function kolApplyInStoreDateSchedule(','function kolApplyInStoreSchedule(row,schedule){');
-  assert.match(dateHelper,/applyRetail:!keep\.has\('retail'\)/);
-  assert.match(dateHelper,/!keep\.has\('retail'\)&&!kolCellLinkedToModel\(row,'retail'\)/);
 });
 
 function loadDateScheduleHelpers(){
@@ -136,13 +121,12 @@ function loadDateScheduleHelpers(){
     const toISODate=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(v||''))?String(v):'';
     const kolScheduleFromWeekMonday=deps.kolScheduleFromWeekMonday;
     const window={BLDateDimension:null};
-    const kolApplyInStoreRetailDependency=(r,iso)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-14);r.retail=d.toISOString().slice(0,10);return true;};
     ${source}
     return {kolApplyInStoreDateSchedule};
   `);
 }
 
-test('editing MB Date re-derives MB Week/Month and Retail while keeping the typed date',()=>{
+test('editing MB Date re-derives MB Week/Month without filling Retail or moving the typed date',()=>{
   const row={id:7,inStore:'2027-05-15',inStoreWeek:'2027-07',inStoreMonth:'202702',retail:''};
   const seen=[];
   const {kolApplyInStoreDateSchedule}=loadDateScheduleHelpers()({
@@ -154,8 +138,17 @@ test('editing MB Date re-derives MB Week/Month and Retail while keeping the type
   assert.equal(row.inStore,'2027-05-15','the MB Date itself is never moved to the week Monday');
   assert.equal(row.inStoreWeek,'2027-19');
   assert.equal(row.inStoreMonth,'202705');
-  assert.equal(row.retail,'2027-05-01');
-  assert.equal(result.changed,3);
+  assert.equal(row.retail,'');
+  assert.equal(result.changed,2);
+});
+
+test('MB dates outside the calendar leave existing Retail untouched',()=>{
+  const row={id:9,inStore:'2030-01-01',retail:'2029-11-12'};
+  const {kolApplyInStoreDateSchedule}=loadDateScheduleHelpers()({
+    kolRows:[row],kolCellLinkedToModel:()=>false,kolScheduleFromWeekMonday:()=>null,
+  });
+  assert.equal(kolApplyInStoreDateSchedule(row,row.inStore).changed,0);
+  assert.equal(row.retail,'2029-11-12');
 });
 
 test('MB Date derivation respects explicit pasted values and model-linked fields',()=>{

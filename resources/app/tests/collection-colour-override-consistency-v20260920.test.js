@@ -114,11 +114,11 @@ test('persistence normalizer preserves override metadata across JSON restart rou
   assert.equal(Groups.effectiveValue(child,'not',restarted),'Grey only');
 });
 
-test('dependent In Store -> Retail writes respect linked/override ownership',()=>{
-  const dependency=between(APP,'function kolSetDependentGroupedField(','// ================= KOLEKSİYON: Geri Al');
-  assert.match(dependency,/if\(kolCellLinkedToModel\(row,key\)\)return row/,'a linked child dependency must remain inherited');
-  assert.match(dependency,/return kolSetModelSharedField\(row,key,value\)/,'editable parent/override dependencies must use the canonical grouped writer');
-  assert.match(dependency,/function kolApplyInStoreRetailDependency\(row,inStoreIso,setField=kolSetDependentGroupedField\)/);
+test('MB period writes respect linked/override ownership and never target Retail',()=>{
+  const period=between(APP,'function kolApplyInStoreScheduleFields(','function kolApplyInStoreSchedule(');
+  assert.match(period,/kolCellLinkedToModel\(current,key\)/);
+  assert.match(period,/current=kolSetModelSharedField\(current,key,value\)/);
+  assert.doesNotMatch(period,/retail/i);
 });
 
 test('manufacturer price approve cannot bypass pricing override storage',()=>{
