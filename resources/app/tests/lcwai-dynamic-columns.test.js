@@ -56,6 +56,8 @@ function fixture() {
   for (const [start, end] of [
     // #798: synthetic column labels resolve through one TR/EN helper.
     ['function kolSyntheticColLabel(', 'function kolIsSyntheticColKey('],
+    ['function cpLogisticSegments(', 'function cpLogisticHasDetails('],
+    ['function cpIasValueGroups(', 'function cpLogisticStatusPlainText('],
     ['function cellPlainText(', 'function escapeHtml('],
     ['function kolDescriptorCatalog(', 'function kolDescriptorDefaultWidth('],
     ['function kolEffectiveValue(', 'function kolWriteGroupedStorageValue('],
@@ -81,6 +83,20 @@ test('CP and Orders include declared formulas/database columns with current labe
     assert.ok(!csv.includes('must stay local'));
   }
 });
+test('CP context includes all ports from the displayed IAS column without exposing other segment fields', () => {
+  const { env, chat, cpCols, cpRows } = fixture();
+  env.columnSchemaFor = () => ({ dataType: 'text', format: String });
+  env.toNum = Number;
+  env.fmtInt = String;
+  cpCols.push({ k: '__CPX_port', labelTr: 'Varış Liman', modelCustom: true, role: 'antrepo', type: 'ro' });
+  cpRows[0]._logisticSegments = ['Mersin', 'İzmir', 'Mersin'].map(port => ({
+    quantity: 100, iasExtra: { __CPX_port: port, __CPX_other: 'not displayed' },
+  }));
+  const data = chat.tableContext('cp', 'all');
+  assert.equal(data.rows[0][data.columns.indexOf('Varış Liman')], 'Mersin 200 | İzmir 100');
+  assert.ok(!JSON.stringify(data.rows).includes('not displayed'));
+});
+
 test('each build sees newly added columns and the current language', () => {
   const { env, window, chat, cpCols, cpRows } = fixture();
   chat.tableContext('cp', 'all');

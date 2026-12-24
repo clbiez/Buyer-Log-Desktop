@@ -2295,6 +2295,8 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
       delType: normalizeTransitDelType(segment && segment._delType) || norm(segment && segment._delType),
       handover: ias ? (toDateOnly(ias.handover) || null) : null,
       sourceRow: ias && Number.isFinite(Number(ias._sourceRow)) ? Number(ias._sourceRow) : null,
+      // Sadece CP'ye bağlı IAS alanlarını, boş değerler dahil, parsiyelle taşı.
+      ...(ias && ias._cpExtra && Object.keys(ias._cpExtra).length ? { iasExtra: ias._cpExtra } : {}),
       // Parsiyel kimliği: aynı sipariş altındaki parsiyeller Global Flow'da
       // ayrı sevkiyat birimi olarak konumlanır; gemi adı aynı gemideki
       // parsiyelleri tek araçta toplar.
@@ -2592,7 +2594,8 @@ function buildOrderRowsFromASAS(asasOrders, antrepoMap, overrides, options = {})
   });
 }
 
-// IAS bağlantısından CP'ye eklenen Database/Horizon sütunları (__CPX_) önce CP
+// Formüller ve sıralama için tekil değer korunur. Görünüm ayrıca her
+// parsiyelin kendi iasExtra alanını kullanır. __CPX_ sütunları önce CP
 // ana satırını belirleyen parsiyelden okunur. Ana satır Üretimde bakiyesi ise
 // (IAS satırı yoktur) veya o parsiyelde değer boşsa, siparişin diğer IAS
 // parsiyellerindeki ilk dolu değer kullanılır; kaynakta verisi olan sütun boş kalmaz.
