@@ -411,8 +411,13 @@ function requiredMissing(role, mapping, options = {}) {
    İTHALAT/ANTREPO/IAS içeren tablo) ve zaten eşlenmiş fiziksel sütunlar
    dışlanarak eklenir: "Tahmini Antrepo Giriş Tarihi" asla gerçekleşen giriş
    sayılmaz, ilgisiz tablodan satır çoğaltan sütun alınmaz. */
-const IAS_MILESTONE_SCAN_VERSION = 5;
-function iasMilestoneColumns(mapping, schema, fallbackTable) {
+// v6: v5 bağlantılarındaki tarih eşlemelerine dokunmadan eksik parsiyel alanlarını tamamla.
+const IAS_MILESTONE_SCAN_VERSION = 6;
+const IAS_FLOW_FIELDS = modelFields.FIELD_CATALOGUE.antrepo
+  .filter(field => ['Varış Liman', 'Gemi Ad', 'Yükleme Talep Tarih'].includes(field.header))
+  .map(field => ({ header: field.header, names: [field.header, ...field.aliases] }));
+const IAS_OPTIONAL_FIELDS = [...modelFields.IAS_MILESTONE_FIELDS, ...IAS_FLOW_FIELDS];
+function iasMilestoneColumns(mapping, schema, fallbackTable, fields) {
   const key = value => modelFields.fieldKey(value);
   const entries = Object.values(mapping || {}).map(value => modelFields.normalizeMappingEntry(value, fallbackTable)).filter(entry => entry && entry.name);
   const taken = new Set(entries.map(entry => `${key(entry.table)}|${key(entry.name)}`));
@@ -421,11 +426,12 @@ function iasMilestoneColumns(mapping, schema, fallbackTable) {
     .filter(entry => entry && entry.table).map(entry => key(entry.table));
   const columns = Array.isArray(schema && schema.columns) ? schema.columns : [];
   const out = {};
-  for (const field of modelFields.IAS_MILESTONE_FIELDS) {
+  for (const field of fields) {
     if (mapping && mapping[field.header]) continue;
     const names = new Set(field.names.map(key));
     const candidates = columns.filter(column => column && column.name && names.has(key(column.name)) && !taken.has(`${key(column.table)}|${key(column.name)}`));
-    const hit = candidates.find(column => preferred.includes(key(column.table)))
+    const hit = (field.header === 'Varış Liman' && candidates.find(column => key(column.table) === 'DIM ITHALAT'))
+      || candidates.find(column => preferred.includes(key(column.table)))
       || candidates.find(column => /ITHALAT|ANTREPO|IAS/.test(key(column.table)));
     if (!hit) continue;
     out[field.header] = { table: hit.table, name: hit.name, kind: 'column' };
@@ -470,10 +476,10 @@ async function ensureConnectionMapping(item, options = {}) {
     .concat(role === 'asas' && mappingEnhancementScanVersion < 4 && !normalized.mapping[ORIGINAL_EXF_DATE] ? [ORIGINAL_EXF_DATE] : []);
   const productDescriptionRepairNeeded = role === 'asas' && modelFields.productDescriptionNeedsRepair(normalized.mapping);
   const brokenManualQuery = item && item.mode === 'manual' && /\[object Object\]/i.test(String(item.query || ''));
-  // v5: IAS gerçekleşen kilometre taşı tarihleri bir kez taranır (otomatik sorgu modunda).
+  const scanFields = mappingEnhancementScanVersion >= 5 ? IAS_FLOW_FIELDS : IAS_OPTIONAL_FIELDS;
   const milestoneScan = role === 'antrepo' && item && item.mode !== 'manual' && mappingEnhancementScanVersion < IAS_MILESTONE_SCAN_VERSION
     && item.iasMilestonesDisabled !== true
-    && modelFields.IAS_MILESTONE_FIELDS.some(field => !normalized.mapping[field.header]);
+    && scanFields.some(field => !normalized.mapping[field.header]);
   // v5: MMYG adı merch hiyerarşisi (filtre bağlamı) için bir kez taranır (otomatik sorgu modunda).
   const mmygNameScan = role === 'asas' && item && item.mode !== 'manual' && mappingEnhancementScanVersion < ASAS_MMYG_NAME_SCAN_VERSION
     && !normalized.mapping[modelFields.MMYG_NAME_FIELD.header] && Boolean(normalized.mapping[modelFields.MMYG_NAME_FIELD.codeHeader]);
@@ -528,7 +534,7 @@ async function ensureConnectionMapping(item, options = {}) {
 
   const discoverSchema = options.discoverSchema || modelQuery.discoverSchema;
   const telemetry = typeof options.telemetry === 'function' ? options.telemetry : null;
-  /* Yalnız gerçekleşen tarih taraması gerekiyorsa eşleme olduğu gibi korunur;
+  /* Yalnız isteğe bağlı IAS alanlarının taraması gerekiyorsa eşleme olduğu gibi korunur;
      şemadan yalnız bu sütunlar eklenir. Şema okunamazsa yenileme DURMAZ ve
      tarama bir daha denenmez (alanlar Veri Yönetimi'nden elle eşlenebilir). */
   const milestoneOnly = milestoneScan && !normalized.invalidHeaders.length && !missingBefore.length
@@ -539,7 +545,7 @@ async function ensureConnectionMapping(item, options = {}) {
       schemaForMilestones = await discoverSchema({ server: item.server, catalog: item.catalog, timeoutMs: options.schemaTimeoutMs || 120000 }, options.queryOptions || {});
     } catch (_) { schemaForMilestones = null; }
     const fallbackTable = String(item && item.horizon && item.horizon.table || '').trim();
-    const added = schemaForMilestones ? iasMilestoneColumns(normalized.mapping, schemaForMilestones, fallbackTable) : {};
+    const added = schemaForMilestones ? iasMilestoneColumns(normalized.mapping, schemaForMilestones, fallbackTable, scanFields) : {};
     item.mapping = { ...normalized.mapping, ...added };
     item.iasMilestoneHeaders = Object.keys(added);
     item.mappingEnhancementScanVersion = Math.max(IAS_MILESTONE_SCAN_VERSION, mappingEnhancementScanVersion);
@@ -548,7 +554,7 @@ async function ensureConnectionMapping(item, options = {}) {
       mapping: item.mapping,
       repairedHeaders: Object.keys(added),
       warnings: [
-        ...(Object.keys(added).length ? [`${connectionLabel(item)}: IAS gerçekleşen tarih sütunları eklendi: ${Object.keys(added).join(', ')}. / ${connectionLabel(item)}: IAS actual date columns added: ${Object.keys(added).join(', ')}.`] : []),
+        ...(Object.keys(added).length ? [`${connectionLabel(item)}: IAS lojistik sütunları eklendi: ${Object.keys(added).join(', ')}. / ${connectionLabel(item)}: IAS logistics columns added: ${Object.keys(added).join(', ')}.`] : []),
         ...suspectWarnings,
       ],
     };
@@ -594,7 +600,7 @@ async function ensureConnectionMapping(item, options = {}) {
   }
 
   if (milestoneScan) {
-    const added = iasMilestoneColumns(repairedMapping, schema, String(item && item.horizon && item.horizon.table || '').trim());
+    const added = iasMilestoneColumns(repairedMapping, schema, String(item && item.horizon && item.horizon.table || '').trim(), scanFields);
     Object.assign(repairedMapping, added);
     item.iasMilestoneHeaders = Object.keys(added);
     item.mappingEnhancementScanVersion = Math.max(IAS_MILESTONE_SCAN_VERSION, Number(item.mappingEnhancementScanVersion) || 0);
@@ -755,9 +761,9 @@ function antrepoGrainTable(mapping, fallbackTable = '', horizonTable = '') {
   const horizonKey = key(horizonTable);
   const counts = new Map();
   for (const [header, value] of Object.entries(mapping && typeof mapping === 'object' ? mapping : {})) {
-    // CP'ye eklenen alanlar çıktıya aittir. Bir boyut tablosuna eklenen
-    // sütun, sorguyu parsiyel düzeyinden dosya düzeyine taşımamalı.
-    if (/^__CPX_/i.test(header)) continue;
+    // Varış bilgisi ve CP'ye eklenen sütunlar yalnızca çıktıya aittir.
+    // Sorguyu parsiyel düzeyinden dosya düzeyine taşımamalı.
+    if (header === 'Varış Liman' || /^__CPX_/i.test(header)) continue;
     const entry = modelFields.normalizeMappingEntry(value, fallbackTable);
     if (!entry || entry.kind !== 'column' || !entry.table || key(entry.table) === horizonKey) continue;
     const current = counts.get(key(entry.table)) || { table: entry.table, count: 0 };
@@ -1241,7 +1247,7 @@ async function queryConnectionRows(item, options = {}) {
         item.iasMilestoneHeaders = [];
         item.iasMilestonesDisabled = true;
         repair = { ...repair, repaired: true };
-        lookupWarnings.push(`${label}: IAS gerçekleşen tarih sütunları (${milestoneHeaders.join(', ')}) sorguyu bozduğu için çıkarıldı; yenileme bu sütunlar olmadan tamamlandı. / ${label}: the IAS actual date columns (${milestoneHeaders.join(', ')}) broke the query and were removed; the refresh completed without them.`);
+        lookupWarnings.push(`${label}: IAS lojistik sütunları (${milestoneHeaders.join(', ')}) sorguyu bozduğu için çıkarıldı; yenileme bu sütunlar olmadan tamamlandı. / ${label}: the IAS logistics columns (${milestoneHeaders.join(', ')}) broke the query and were removed; the refresh completed without them.`);
         error = null;
       } catch (retryError) {
         Object.assign(item.mapping, saved);
@@ -1939,11 +1945,16 @@ function applyRunMappingRepairs(items, runs) {
     const source = run && run.mappingRepaired && run.item;
     const target = source && byId.get(String(source.id || ''));
     if (!target) continue;
+    // Yeni tarama yalnız kendi eklediği sütunları geri alabilir. v6 sorgusu
+    // başarısızsa v5 ile doğrulanmış tarih eşlemelerini silme.
+    if (Array.isArray(source.iasMilestoneHeaders) && Number(source.mappingEnhancementScanVersion) > (Number(target.mappingEnhancementScanVersion) || 0)) {
+      target.iasMilestoneHeaders = [];
+    }
     if (source.mapping && typeof source.mapping === 'object') target.mapping = { ...source.mapping };
     target.mappingEnhancementScanVersion = Math.max(Number(target.mappingEnhancementScanVersion) || 0, Number(source.mappingEnhancementScanVersion) || 0);
     if (source.iasMilestonesDisabled === true || target.iasMilestonesDisabled === true) {
       target.iasMilestonesDisabled = true;
-      for (const field of modelFields.IAS_MILESTONE_FIELDS) {
+      for (const field of IAS_OPTIONAL_FIELDS) {
         if (Array.isArray(target.iasMilestoneHeaders) && target.iasMilestoneHeaders.includes(field.header)) delete target.mapping[field.header];
         if (Array.isArray(source.iasMilestoneHeaders) && source.iasMilestoneHeaders.includes(field.header)) delete target.mapping[field.header];
       }

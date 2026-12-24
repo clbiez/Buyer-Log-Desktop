@@ -26,7 +26,7 @@ test('yoldaki deniz parsiyeli: bağlantı Global Flow ile aynı VesselFinder adr
   assert.equal(hrefOf(html), 'https://www.vesselfinder.com/vessels?name=MSC%20ANNA');
   assert.match(html, /^<a class="cpVesselLink" /);
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-  assert.match(html, />Gemi nerede\? <b data-no-i18n>MSC ANNA<\/b> ↗<\/a>$/, 'etikette sefer kodu ayıklanmış gemi adı');
+  assert.match(html, />Gemi nerede\? <b data-no-i18n>MSC ANNA \/ 123E<\/b> ↗<\/a>$/, 'etikette parsiyelin sefer kodu dahil tam gemi adı');
   assert.match(html, /title="MSC ANNA \/ 123E · VesselFinder’da aç/, 'ipucunda IAS Gemi Ad aynen');
   // Gemi+Uçak / Gemi+Tır parsiyelinin de deniz ayağı vardır.
   assert.ok(c.cpVesselLinkHtml(partial({ delType: 'GEMI+UCAK' })));
@@ -35,7 +35,7 @@ test('yoldaki deniz parsiyeli: bağlantı Global Flow ile aynı VesselFinder adr
 
 test('İngilizce etiket ve ipucu', () => {
   const html = load('en').cpVesselLinkHtml(partial());
-  assert.match(html, />Where is the vessel\? <b data-no-i18n>MSC ANNA<\/b> ↗<\/a>$/);
+  assert.match(html, />Where is the vessel\? <b data-no-i18n>MSC ANNA \/ 123E<\/b> ↗<\/a>$/);
   assert.match(html, /open in VesselFinder/);
 });
 
@@ -60,7 +60,8 @@ test('gemi adı kaçışlanır; adres sabit https hosttadır', () => {
 
 test('kaynak sözleşmesi: bağlantı parsiyel bilgisinde, varış kuralı tek yerde, siteye istek yok', () => {
   const info = /function cpFlowLaneInfoHtml\([\s\S]*?\n\}/.exec(APP)[0];
-  assert.match(info, /<\/small>`:''\}\$\{cpVesselLinkHtml\(segment\)\}\$\{cpShortageActionHtml\(row,segment,segments\)\}/, 'Handover satırının hemen altında');
+  assert.match(info, /const link=vessel\?cpVesselLinkHtml\(segment\):'';/);
+  assert.match(info, /Handover [^\n]+\n +\$\{link\|\|[\s\S]+?cpShortageActionHtml\(row,segment,segments\)/, 'takip bağlantısı parsiyelin Handover bilgisinden sonra');
   const realized = /function cpSegmentRealized\([\s\S]*?\n\}/.exec(APP)[0];
   assert.match(realized, /if\(!cpSegmentArrived\(segment\)\)return null;/);
   assert.doesNotMatch(realized, /includes\('DEPO'\)/, 'varış kuralı cpSegmentArrived dışında tekrarlanmaz');

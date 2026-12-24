@@ -361,6 +361,7 @@ test('CP yenilemesi IAS ek sütunlarını ilgili parsiyelde tutar, üretim bakiy
     ...iasConnection(), server: 'demo', catalog: 'demo',
     cpColumns: [{ header: '__CPX_port', table: 'Ithalat', name: 'Varış Liman', label: 'Port' }],
   };
+  connection.mapping['Varış Liman'] = { table: 'Ithalat', name: 'Varış Liman', kind: 'column' };
   const orders = parse.parseASASRows([{
     'Sipariş Kod': 'A', 'Model Adı': 'MODEL', 'Renk Kod': 'C', 'Renk': 'SIYAH',
     'Net Alım Sipariş Miktarı': 400, 'Kalan Alım Sipariş Miktarı': 400, __CPX_asas: 'ASAS',
@@ -368,14 +369,16 @@ test('CP yenilemesi IAS ek sütunlarını ilgili parsiyelde tutar, üretim bakiy
   const result = await modelRefresh.loadFromModelConnections([connection], {
     targets: ['cp'], includeAsas: false, columnType: false, presetAsasOrdersByTarget: { cp: orders },
     runModelRows: async ({query}) => {
+      assert.ok(query.includes(`"Varış Liman", 'Ithalat'[Varış Liman]`));
       assert.ok(query.includes('"__CPX_port", \'Ithalat\'[Varış Liman]'));
       return {rows: ['', 'Mersin', 'İzmir'].map((port, i) => iasRow({
-        'İthalat Dosya No': 'F' + i, __CPX_port: port,
+        'İthalat Dosya No': 'F' + i, 'Varış Liman': port, __CPX_port: port,
       }))};
     },
   });
   const [row] = parse.buildCPRowsFromASAS(orders, result.antrepoMapByTarget.cp, {});
   assert.equal(row.__CPX_asas, 'ASAS');
+  assert.deepStrictEqual(row._logisticSegments.map(s => s.arrivalPort), ['', '', 'Mersin', 'İzmir']);
   assert.deepEqual(row._logisticSegments.map(s => [s.importFile, s.iasExtra?.__CPX_port]), [
     ['', undefined], ['F0', ''], ['F1', 'Mersin'], ['F2', 'İzmir'],
   ]);

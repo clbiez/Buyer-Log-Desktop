@@ -53,7 +53,7 @@ test('şema taraması yalnız birebir adla, IAS tablosundan ve eşlenmemiş süt
   assert.equal(item.mapping['Fiili Yükleme Tarih'].name, 'Fiili Yükleme Tarihi');
   assert.equal(item.mapping['Özet Beyan Onay Tarih'], undefined, 'IAS dışı tablodan sütun alınmaz');
   assert.equal(item.mapping['Tahmini Antrepo Giriş Tarihi'].name, 'Antrepo Giriş Tarihi', 'mevcut eşleme korunur');
-  assert.equal(item.mappingEnhancementScanVersion, 5);
+  assert.equal(item.mappingEnhancementScanVersion, 6);
   // İkinci yenilemede tarama tekrarlanmaz.
   let scans = 0;
   const again = await modelRefresh.ensureConnectionMapping(item, { discoverSchema: async () => { scans += 1; return schema; } });
@@ -74,7 +74,7 @@ test('manuel sorgu modunda ve şema okunamazsa yenileme durmaz', async () => {
   const item = ias();
   const repair = await modelRefresh.ensureConnectionMapping(item, { discoverSchema: async () => { throw new Error('şema yok'); } });
   assert.equal(repair.repaired, true);
-  assert.equal(item.mappingEnhancementScanVersion, 5, 'tekrar denenmez');
+  assert.equal(item.mappingEnhancementScanVersion, 6, 'tekrar denenmez');
   assert.equal(item.mapping['Cut Off Tarih'], undefined);
 });
 
@@ -96,7 +96,7 @@ test('yenileme sorgusu yeni sütunları getirir; bozarsa sütunlar çıkarılıp
   assert.equal(failing.iasMilestonesDisabled, true);
   assert.equal(failing.mapping['Cut Off Tarih'], undefined);
   assert.equal(run.mappingRepaired, true, 'çıkarma kalıcı bağlantıya yazılır');
-  assert.ok(run.warnings.some(w => /gerçekleşen tarih sütunları/.test(w)), run.warnings.join('\n'));
+  assert.ok(run.warnings.some(w => /IAS lojistik sütunları/.test(w)), run.warnings.join('\n'));
 
   // Sorun bu sütunlar değilse (yeniden deneme de başarısız) eşleme geri konur ve hata aynen yükselir.
   const outage = ias();
@@ -128,4 +128,62 @@ test('kapsam kopyasındaki onarım kalıcı bağlantıya kimlikle yazılır; iş
   assert.equal(saved.iasMilestonesDisabled, true);
   // Sunucu kaydetmeden önce onarımları kalıcı kayda yazar.
   assert.match(require('fs').readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8'), /applyRunMappingRepairs\(store\.items, result\.runs \|\| \[\]\);\n    try \{ replaceModelConnections\(store\.items, store\.revision\); \}/);
+});
+
+test('v5 IAS bağlantısı parsiyel sütunlarını bir kez tamamlar, seçilmiş gemiyi ve tarihleri korur', async () => {
+  const item = ias({ mappingEnhancementScanVersion: 5 });
+  item.mapping['Gemi Ad'] = { table: 'Ithalat', name: 'Sefer Gemisi', kind: 'column' };
+  const columns = [
+    { table: 'Ithalat', name: 'Gemi Ad' }, { table: 'Ithalat', name: 'Varış Liman Kodu' },
+    { table: 'Musteri', name: 'Varış Liman' }, { table: 'Dim_Ithalat', name: 'Varış Liman' },
+    { table: 'Ithalat', name: 'Yükleme Talep Tarih' },
+  ];
+  let scans = 0;
+  const options = { discoverSchema: async () => { scans++; return { columns, measures: [] }; } };
+  await modelRefresh.ensureConnectionMapping(item, options);
+  assert.equal(item.mapping['Varış Liman']?.table, 'Dim_Ithalat');
+  assert.equal(item.mapping['Gemi Ad'].name, 'Sefer Gemisi');
+  assert.equal(item.mapping['Yükleme Talep Tarih'].table, 'Ithalat');
+  await modelRefresh.ensureConnectionMapping(item, options);
+  assert.equal(scans, 1);
+});
+
+test('Dim_Ithalat varışı gerçek IAS sorgusuna girer, hata halinde eski tarih eşlemesi korunur', async () => {
+  const stored = ias({ mappingEnhancementScanVersion:5, iasMilestoneHeaders:['Cut Off Tarih'] });
+  stored.mapping['Cut Off Tarih'] = { table:'Ithalat', name:'Cut Off Tarihi', kind:'column' };
+  const item = structuredClone(stored), queries = [];
+  const result = await modelRefresh.queryConnectionRows(item, {
+    columnType:false,
+    discoverSchema:async () => ({columns:[{table:'Dim_Ithalat',name:'Varış Liman',kind:'column'}],measures:[]}),
+    runModelRows:async plan => {
+      queries.push(plan.query);
+      if (plan.query.includes('Varış Liman')) throw new Error('Column not available');
+      return { rows:[row],rowCount:1 };
+    }
+  });
+  assert.match(queries[0], /'Dim_Ithalat'\[Varış Liman\]/);
+  assert.equal(queries.length,2);
+  assert.match(queries[1],/Cut Off Tarihi/);
+  modelRefresh.applyRunMappingRepairs([stored],[{item,mappingRepaired:result.mappingRepaired}]);
+  assert.equal(stored.mapping['Varış Liman'],undefined);
+  assert.equal(stored.mapping['Cut Off Tarih']?.name,'Cut Off Tarihi');
+});
+
+test('Varış Liman, IAS satır tablosunu Dim_Ithalat boyutuna kaydırmaz', () => {
+  const field = (table,name) => ({ table,name,kind:'column' });
+  const mapping = {
+    'İthalat Dosya No':field('Dim_Ithalat','Dosya'),
+    'Konteyner No':field('Dim_Ithalat','Konteyner'),
+    'Yükleme Toplam Adet':field('Ithalat','Adet'),
+    'Supplier Portal Statü':field('Ithalat','Statü'),
+    'HANDOVER Tarihi':field('Ithalat','Handover'),
+  };
+  assert.equal(modelRefresh.antrepoGrainTable(mapping),'Ithalat');
+  mapping['Varış Liman'] = field('Dim_Ithalat','Varış Liman');
+  assert.equal(modelRefresh.antrepoGrainTable(mapping),'Ithalat');
+  const mapped = modelFields.autoMapSchema('antrepo',{columns:[
+    field('Musteri','Varış Liman'),field('Dim_Ithalat','Varış Liman')
+  ]});
+  assert.equal(mapped.mapping['Varış Liman']?.table,'Dim_Ithalat');
+  assert.equal(modelFields.autoMapSchema('antrepo',{columns:[field('Dim_Ithalat','Varış Liman Kodu')]}).mapping['Varış Liman'],undefined);
 });
