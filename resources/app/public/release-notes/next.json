@@ -12,6 +12,25 @@
   },
   "changes": [
     {
+      "id": "cp-ias-partials",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker",
+        "en": "CP Tracker"
+      },
+      "title": {
+        "tr": "Varış limanları parsiyel adetleriyle görünüyor",
+        "en": "Arrival ports now show shipment quantities"
+      },
+      "body": {
+        "tr": "CP, IAS’dan eklenen Varış Liman gibi metin sütunlarında aynı değere sahip parsiyellerin adetlerini toplar. Kısmi Görünümde aynı statüdeki parsiyeller de ayrı satırlarda kendi limanlarıyla görünür.",
+        "en": "For text columns added from IAS, such as Arrival Port, CP totals quantities for shipments with the same value. Partial View shows each shipment with its own port, even when shipments share a status."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "road-view-pinned-orders",
       "type": "fix",
       "module": {

@@ -355,3 +355,46 @@ test('IAS Database normalizasyonu gerçek farklı parsiyel alanlarını korur', 
   assert.deepStrictEqual(normalized.rows.map(row => Number(row['Yükleme Toplam Adet'])), [100, 200, 300, 400]);
   assert.strictEqual(normalized.stats.collapsedRows, 0);
 });
+
+test('CP yenilemesi IAS ek sütunlarını ilgili parsiyelde tutar, üretim bakiyesine taşımaz', async () => {
+  const connection = {
+    ...iasConnection(), server: 'demo', catalog: 'demo',
+    cpColumns: [{ header: '__CPX_port', table: 'Ithalat', name: 'Varış Liman', label: 'Port' }],
+  };
+  const orders = parse.parseASASRows([{
+    'Sipariş Kod': 'A', 'Model Adı': 'MODEL', 'Renk Kod': 'C', 'Renk': 'SIYAH',
+    'Net Alım Sipariş Miktarı': 400, 'Kalan Alım Sipariş Miktarı': 400, __CPX_asas: 'ASAS',
+  }]).orders;
+  const result = await modelRefresh.loadFromModelConnections([connection], {
+    targets: ['cp'], includeAsas: false, columnType: false, presetAsasOrdersByTarget: { cp: orders },
+    runModelRows: async ({query}) => {
+      assert.ok(query.includes('"__CPX_port", \'Ithalat\'[Varış Liman]'));
+      return {rows: ['', 'Mersin', 'İzmir'].map((port, i) => iasRow({
+        'İthalat Dosya No': 'F' + i, __CPX_port: port,
+      }))};
+    },
+  });
+  const [row] = parse.buildCPRowsFromASAS(orders, result.antrepoMapByTarget.cp, {});
+  assert.equal(row.__CPX_asas, 'ASAS');
+  assert.deepEqual(row._logisticSegments.map(s => [s.importFile, s.iasExtra?.__CPX_port]), [
+    ['', undefined], ['F0', ''], ['F1', 'Mersin'], ['F2', 'İzmir'],
+  ]);
+});
+
+test('CP sütunu eklemek IAS parsiyellerinin okunduğu fact tablosunu değiştirmez', () => {
+  const connection = iasConnection();
+  const mapping = connection.mapping;
+  for (const field of ['İthalat Dosya No', 'Konteyner No', 'Yükleme Talep Tarih']) {
+    mapping[field].table = 'Dosya';
+  }
+  mapping['Yükleme Toplam Adet'].kind = 'column';
+  const query = modelRefresh.buildConnectionQuery(connection).query;
+  assert.match(query, /CALCULATETABLE\(\s*'Ithalat',/);
+  connection.cpColumns = [{ header: '__CPX_port', table: 'Dosya', name: 'Varış Liman' }];
+  const withPort = modelRefresh.buildConnectionQuery(connection).query;
+  assert.match(withPort, /CALCULATETABLE\(\s*'Ithalat',/);
+  assert.ok(withPort.includes(`"__CPX_port", RELATED('Dosya'[Varış Liman])`));
+  const fallback = modelRefresh.buildConnectionQuery(connection, {iasLookup: 'selectedvalue'}).query;
+  assert.match(fallback, /CALCULATETABLE\(\s*'Ithalat',/);
+  assert.ok(fallback.includes('"__CPX_port", CALCULATE(SELECTEDVALUE(\'Dosya\'[Varış Liman])'));
+});

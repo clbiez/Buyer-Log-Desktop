@@ -7665,7 +7665,8 @@ function carryLogisticExpanded(tableKey,previousRows,nextRows){
   for(const row of Array.isArray(nextRows)?nextRows:[])if(row&&keys.has(lineKeyOfRow(row)))expanded.add(row._id);
 }
 
-// Partial View mevcut lojistik segmentleri STATUS etiketi bazında tekilleştirir.
+// Ek IAS alanı varsa aynı statüdeki parsiyeller de ayrı gösterilir.
+// Diğer siparişlerde mevcut statü gruplaması korunur.
 // Normal görünümün "tek sipariş satırı + çoklu etiket" davranışına dokunmaz.
 // Burada production/shortage dahil TÜM segmentler kullanılır; böylece Status
 // alt toplamı siparişin yalnız yüklenmiş kısmını değil üretim bakiyesini de kapsar.
@@ -7674,10 +7675,11 @@ function partialViewStatusGroups(row){
   if(!segments.length){
     return [{status:norm(row&&row.STATUS)||'Durum Belirsiz',quantity:Math.max(0,toNum(row&&row['Order Quantity'])||0),priority:0,segments:[]}];
   }
+  const byPartial=segments.some(segment=>segment.iasExtra);
   const groups=[],byKey=new Map();
   segments.forEach(segment=>{
     const status=norm(segment.status)||norm(row&&row.STATUS)||'Durum Belirsiz';
-    const key=turknorm(status)||status;
+    const key=byPartial?segment:(turknorm(status)||status);
     let group=byKey.get(key);
     if(!group){group={status,quantity:0,priority:Number(segment.priority)||2,segments:[]};byKey.set(key,group);groups.push(group);}
     group.quantity+=Math.max(0,toNum(segment.quantity)||0);
@@ -7690,6 +7692,9 @@ function partialViewRows(tableKey,rows){
   if(!partialViewEnabled(tableKey))return Array.isArray(rows)?rows:[];
   const out=[];
   (Array.isArray(rows)?rows:[]).forEach(row=>{
+    // Üretim/eksik yükleme satırına siparişin ilk dolu IAS değeri sızmasın.
+    const extra=cpLogisticSegments(row).find(segment=>segment?.iasExtra)?.iasExtra;
+    const iasKeys=extra?Object.keys(extra):null;
     partialViewStatusGroups(row).forEach((group,index)=>{
       // Grubun tarih / vasıta / handover değeri CP satırıyla aynı tek kuraldan: grubun en geç varan parsiyeli.
       const segments=group.segments||[],primary=BLBusinessRules.selectPrimaryLogisticSegment(segments);
@@ -7702,6 +7707,9 @@ function partialViewRows(tableKey,rows){
         _logisticStatusValues:[group.status],
         STATUS:group.status,
       };
+      if(iasKeys){
+        for(const key of iasKeys)copy[key]=primary?.iasExtra?.[key]??null;
+      }
       copy._logisticDelTypeValues=[...new Set(segments.map(s=>normalizeTransitDelType(s.delType)||norm(s.delType)).filter(Boolean))];
       copy._logisticArrivalValues=segments.map(s=>coerceDateLoose(s.arrival)).filter(Boolean);
       // Aşama sütunları da grubun kendi parsiyellerinden (en geç gelecek olan).
@@ -7745,6 +7753,25 @@ function cpLogisticStatusGroups(row){
     group.priority=Math.min(group.priority,Number(segment.priority)||2);
   }
   return groups.sort((a,b)=>a.priority-b.priority);
+}
+function cpIasValueGroups(row,key){
+  const groups=new Map();
+  for(const segment of cpLogisticSegments(row)){
+    const value=norm(segment?.iasExtra?.[key]);
+    if(!value)continue;
+    let group=groups.get(value);
+    if(!group){group={value,quantity:0};groups.set(value,group);}
+    group.quantity+=Math.max(0,toNum(segment.quantity)||0);
+  }
+  return [...groups.values()];
+}
+// Sayı ve tarih alanlarının biçimini ve ham formül değerini koru.
+function cpIasTextGroups(col,row){
+  if(!col?.modelCustom||col.role!=='antrepo'||row?._partialViewActive||columnSchemaFor(col)?.dataType!=='text')return [];
+  return cpIasValueGroups(row,col.k);
+}
+function cpIasSummaryText(groups){
+  return groups.map(g=>`${g.value} ${fmtInt(g.quantity)}`).join(' | ');
 }
 function cpLogisticStatusPlainText(row){
   const groups=cpLogisticStatusGroups(row);
@@ -8751,6 +8778,11 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // dal onları kaynağın metadata'sı veya güvenli örnek çözümlemesiyle
   // gösterim/sıralama katmanına bağlar; satırdaki ham değeri değiştirmez.
   if(c.modelCustom && schema){
+    const groups=cpIasTextGroups(c,r);
+    if(groups.length){
+      const summary=groups.map(g=>`<span class="cpLogisticSummaryItem">${badge(escapeHtml(g.value),'gray')}<b>${fmtInt(g.quantity)}</b></span>`).join('');
+      return `<td class="cpLogisticStatusTd" title="${escapeHtml(cpIasSummaryText(groups))}"><div class="cpLogisticSummaryStack">${summary}</div></td>`;
+    }
     const display=(schema.dataType==='date'||schema.dataType==='datetime')&&columnDateFormatMode(tableKey,c.k)!=='date'
       ? columnDateText(tableKey,c.k,v) : schema.format(v,{row:r});
     return `<td class="${schema.sortType==='number'?'num':''}"${display?` title="${escapeHtml(display)}"`:''}>${escapeHtml(display)}</td>`;
@@ -8937,7 +8969,11 @@ function cellHtml(c,r,cf,tableKey='cp'){
 function cellPlainText(c,r,cf){
   if(c.personalNote)return readPrivateOrderNote(r,c.k);
   const v = c.k==='Sub-Manufacturer' ? cpSubManufacturerValue(r) : r[c.k];
-  if(c.modelCustom){ const schema=columnSchemaFor(c); return schema?schema.format(v,{row:r}):norm(v); }
+  if(c.modelCustom){
+    const groups=cpIasTextGroups(c,r);
+    if(groups.length)return cpIasSummaryText(groups);
+    const schema=columnSchemaFor(c); return schema?schema.format(v,{row:r}):norm(v);
+  }
   // v7.28 — hesaplanan sütun ekranda ne yazıyorsa Excel'e/panoya da o gider.
   if(c.type==='formula') return window.BLFormulaColumns?window.BLFormulaColumns.formatValue(v,c.formulaDef):norm(v);
   // Görsel sütununun metni de kanonik kimlikten okunur: kayıt defterindeki
@@ -9588,6 +9624,10 @@ function preparedColFilterPasses(prepared,key,row){
     const values=cpLogisticHasDetails(row)?(row._logisticArrivalValues||cpLogisticSegments(row).map(s=>s.arrival)):[row[key]];
     return values.some(value=>prepared.set.has(prepared.granularity?dateBucketKey(value,prepared.granularity):fmtDate(value)));
   }
+  if(prepared.col?.modelCustom&&prepared.col.role==='antrepo'){
+    const groups=cpIasTextGroups(prepared.col,row);
+    if(groups.length)return groups.some(group=>prepared.set.has(group.value));
+  }
   const val=prepared.granularity?dateBucketKey(row[key],prepared.granularity):cellPlainText(prepared.col,row);
   if(prepared.kind==='deltype')return prepared.set.has(comparableColumnFilterValue(key,val));
   // Orders/CP column filters are displayed values, not necessarily the raw DB value.
@@ -9708,6 +9748,11 @@ function uniqueColValues(tableKey, key){
     else if((tableKey==='cp'||tableKey==='orders')&&key==='STATUS'&&cpLogisticHasDetails(r)) (r._logisticStatusValues||cpLogisticSegments(r).map(s=>s.status)).forEach(v=>vals.add(norm(v)));
     else if((tableKey==='cp'||tableKey==='orders')&&key==='Del. Type'&&cpLogisticHasDetails(r)) (r._logisticDelTypeValues||cpLogisticSegments(r).map(s=>s.delType)).forEach(v=>vals.add(normalizeTransitDelType(v)||norm(v)));
     else if(col.type==='checklist'){const tokens=cpChecklistTokens(r);if(tokens.length)tokens.forEach(v=>vals.add(v));else vals.add('');}
+    else if(col.modelCustom&&col.role==='antrepo'){
+      const groups=cpIasTextGroups(col,r);
+      if(groups.length)groups.forEach(group=>vals.add(group.value));
+      else vals.add(cellPlainText(col,r));
+    }
     else vals.add(cellPlainText(col,r));
   });
   const out=[...vals];

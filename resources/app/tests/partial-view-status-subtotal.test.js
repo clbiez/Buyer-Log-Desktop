@@ -134,3 +134,44 @@ test('Partial View üst özetleri satırları çoğaltsa da Order Qty ve model/o
 test('app-main.js sözdizimi geçerlidir', () => {
   assert.doesNotThrow(() => new Function(APP));
 });
+
+test('IAS ek sütunları normal görünümde adetleri toplar, kısmi görünümde aynı statülü parsiyelleri ayırır', () => {
+  const block = [
+    "const norm=v=>String(v??'').trim(),turknorm=v=>norm(v).toUpperCase(),toNum=Number;",
+    "const partialViewEnabled=()=>true,normalizeTransitDelType=norm,coerceDateLoose=v=>v||null;",
+    "const fmtInt=String,columnSchemaFor=col=>({dataType:col.dataType,format:norm});",
+    ...['cpLogisticSegments','partialViewStatusGroups','partialViewRows','partialViewUniqueSourceRows',
+      'cpIasValueGroups','cpIasTextGroups','cpIasSummaryText','cellPlainText','preparedColFilterPasses']
+      .map(name=>extractFunction(APP,name)),
+  ].join('\n');
+  const {partialViewRows,partialViewUniqueSourceRows,cpIasValueGroups,cellPlainText,preparedColFilterPasses} = new Function(
+    'BLBusinessRules', block + '; return {partialViewRows,partialViewUniqueSourceRows,cpIasValueGroups,cellPlainText,preparedColFilterPasses};')(require('../public/business-rules'));
+  const source = {
+    _id: 'demo', __CPX_port: 'Mersin', __CPX_count: 15, __CPX_asas: 'A',
+    _logisticSegments: [
+      {kind:'production',status:'Üretimde',quantity:20,priority:1},
+      ...['Mersin','İzmir',' Mersin ',''].map((port,i)=>({
+        kind:'partial',status:'Yolda',priority:2,quantity:(i+1)*10,
+        iasExtra:{__CPX_port:port,__CPX_count:i},
+      })),
+    ],
+  };
+  assert.deepEqual(cpIasValueGroups(source,'__CPX_port'), [
+    {value:'Mersin',quantity:40},{value:'İzmir',quantity:20},
+  ]);
+  assert.deepEqual(cpIasValueGroups(source,'__CPX_asas'), []);
+  const col = {k:'__CPX_port',modelCustom:true,role:'antrepo',dataType:'text'};
+  const filter = {kind:'value',col,set:new Set(['İzmir'])};
+  assert.equal(cellPlainText(col,source),'Mersin 40 | İzmir 20');
+  assert.equal(cellPlainText({...col,k:'__CPX_count',dataType:'integer'},source),'15');
+  assert.equal(preparedColFilterPasses(filter,col.k,source),true);
+  const rows = partialViewRows('cp',[source]);
+  assert.deepEqual(rows.filter(r=>preparedColFilterPasses(filter,col.k,r)).map(r=>r._partialViewStatusQuantity),[20]);
+  assert.deepEqual(rows.map(r=>[r._partialViewStatusQuantity,String(r.__CPX_port??'').trim(),r.__CPX_count]), [
+    [20,'',null],[10,'Mersin',0],[20,'İzmir',1],[30,'Mersin',2],[40,'',3],
+  ]);
+  assert.ok(rows.every(r=>r.__CPX_asas==='A'));
+  assert.equal(partialViewUniqueSourceRows(rows).length,1);
+  assert.equal(source.__CPX_port,'Mersin');
+  assert.equal(source.__CPX_count,15);
+});

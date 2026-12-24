@@ -754,7 +754,10 @@ function antrepoGrainTable(mapping, fallbackTable = '', horizonTable = '') {
   const key = name => String(name || '').toLocaleUpperCase('tr-TR');
   const horizonKey = key(horizonTable);
   const counts = new Map();
-  for (const value of Object.values(mapping && typeof mapping === 'object' ? mapping : {})) {
+  for (const [header, value] of Object.entries(mapping && typeof mapping === 'object' ? mapping : {})) {
+    // CP'ye eklenen alanlar çıktıya aittir. Bir boyut tablosuna eklenen
+    // sütun, sorguyu parsiyel düzeyinden dosya düzeyine taşımamalı.
+    if (/^__CPX_/i.test(header)) continue;
     const entry = modelFields.normalizeMappingEntry(value, fallbackTable);
     if (!entry || entry.kind !== 'column' || !entry.table || key(entry.table) === horizonKey) continue;
     const current = counts.get(key(entry.table)) || { table: entry.table, count: 0 };
@@ -1565,10 +1568,6 @@ function* describeAntrepoMatchSteps(target, map, orders, run, ruleValue) {
       warnings.push(
         `Antrepo (${label}): ${diag.ambiguous} ASAS siparişi birden fazla birebir IAS kaydına denk geldi. ` +
         `Bu kayıtlar Backlog'da ayrı parsiyeller olarak korunur; her parsiyelin miktarı IAS Yükleme Toplam Adet alanından alınır.`);
-    } else if (label === 'CP') {
-      warnings.push(
-        `Antrepo (${label}): ${diag.ambiguous} ASAS satırı birden fazla birebir IAS kaydına denk geldi. ` +
-        `CP'nin mevcut çalışma düzeni gereği Tahmini Antrepo Giriş Tarihi en yeni olan IAS satırı, alanları başka satırlarla birleştirilmeden, tek parça hâlinde kullanılır.`);
     } else {
       warnings.push(
         `Antrepo (${label}): ${diag.ambiguous} ASAS satırı birden fazla birebir IAS kaydına denk geldi; hedef ekran kendi parsiyel kuralına göre bu kayıtları işler.`);

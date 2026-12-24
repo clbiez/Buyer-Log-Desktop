@@ -8934,6 +8934,9 @@ function pageProjectionContext(currentUser = null) {
     exFactoryApprovalVersion: 2,
     // CP satırları satır kaydı base'i için kayıtlı değerleri (`_cpStored`) taşır; eski önbellek taşımaz.
     cpRowStoredVersion: 1,
+    // Eski CP önbelleğinde IAS ek alanları yalnız sipariş düzeyinde bulunuyordu.
+    ...(effectiveConnections.some(item => item.role === 'antrepo' && item.cpColumns?.length)
+      ? { iasPartialColumns: 1 } : {}),
     userId: id,
     resolvedAccessHash: currentUser ? userAccess.computeAccessContext(currentUser).accessHash : null,
     profile: profile ? {
