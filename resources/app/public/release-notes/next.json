@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-12-22",
+  "publishedAt": "2026-12-24",
   "bootstrapVisual": false,
   "title": {
-    "tr": "LFL özetinde tüm adetler",
-    "en": "All units in the LFL summary"
+    "tr": "CP’de parsiyel sevkiyatlar ve varış limanları",
+    "en": "Partial shipments and arrival ports in CP"
   },
   "summary": {
-    "tr": "Detay kırılımını koruyarak seçili portföylerin tamamını karşılaştırın.",
-    "en": "Compare entire portfolios while keeping the detailed breakdown."
+    "tr": "CP’de varış limanlarını adetleriyle, Kısmi Görünümde her sevkiyatı kendi limanıyla görebilirsiniz. Yol görünümünde siparişleri filtreleyebilir, Retail ve MB tarihlerini ayrı girebilirsiniz. LFL özetinde tüm adetleri karşılaştırabilir, Fiyat Masası’nda ana opsiyonu ve fiyat farkını görebilirsiniz.",
+    "en": "CP shows quantities by arrival port. Partial View shows each shipment with its own port. You can filter orders in Road view and enter Retail and MB dates separately. The LFL summary compares all units, and the Pricing Desk shows the main option and price difference."
   },
   "changes": [
     {
