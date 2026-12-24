@@ -12,6 +12,25 @@
   },
   "changes": [
     {
+      "id": "road-view-pinned-orders",
+      "type": "fix",
+      "module": {
+        "tr": "CP ve Siparişler",
+        "en": "CP and Orders"
+      },
+      "title": {
+        "tr": "Sabitlenen siparişler yol görünümünde de listeleniyor",
+        "en": "Pinned orders now appear in Road view"
+      },
+      "body": {
+        "tr": "Tabloda görünen sabitlenmiş siparişler yol görünümünde de en üstte yer alır ve satır sayısına dahil edilir. Arama yalnızca sabitlenmiş bir siparişle eşleştiğinde de o siparişi görebilirsiniz.",
+        "en": "Pinned orders visible in the table appear first in Road view and are included in the row count. If a pinned order is the only match for your search, it stays visible."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "road-view-legend-filters",
       "type": "feature",
       "module": {
