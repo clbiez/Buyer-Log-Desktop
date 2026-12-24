@@ -174,7 +174,7 @@ test('visible text is bilingual and styles stay on the design system split', () 
   assert.doesNotMatch(view, /'dev'|Geliştirme|Development/);
   assert.match(view, /const PHASES=\['production','logistics','sales'\];/);
   // Lejant iki süreç; Ex-F. sonrası tam Ex-Factory taşında başlar (yükleme onayı daha erken olsa bile).
-  assert.match(view, /item\('is-p-production',T\(PHASE_LABELS\.production\)\)\+item\('is-p-post',L\('Ex-F\. sonrası','After Ex-F\.'\)\)/);
+  assert.match(view, /item\('production','is-p-production',T\(PHASE_LABELS\.production\)\)\+\s*item\('post','is-p-post',L\('Ex-F\. sonrası','After Ex-F\.'\)\)/);
   assert.match(view, /,exf=when\(road\.milestones\.find\(m=>m\.id==='exFactory'\)\);/);
   assert.match(view, /if\(phase==='logistics'&&exf!=null\)a=exf;/);
   assert.match(components, /html\[data-ui-system="manifest"\] \.cpFlowNode\.cpRoadNode\.is-late \{background:var\(--ui-danger\) !important\n\}/);
@@ -267,7 +267,7 @@ test('key dates (Ex-F. / loading approval, MB, Retail) have their own colours an
   // Kullanıcı yükleme onayı ile Ex-F.'yi tek grup saydı: aynı renk.
   assert.match(view, /const KEY_DATES=Object\.freeze\(\{exFactory:'exf',loading:'exf',inStore:'mb',retail:'retail'\}\);/);
   assert.match(view, /\$\{key\?` is-key is-key-\$\{key\}`:''\}/);
-  assert.match(view, /item\('is-node is-key is-key-exf',L\('Ex-F\. \/ Yükleme onayı','Ex-F\. \/ Loading approval'\)\)\+item\('is-node is-key is-key-mb',L\('MB','MB'\)\)\+item\('is-node is-key is-key-retail',L\('Retail','Retail'\)\)/);
+  assert.match(view, /item\('exf','is-node is-key is-key-exf',L\('Ex-F\. \/ Yükleme onayı','Ex-F\. \/ Loading approval'\)\)\+\s*item\('mb','is-node is-key is-key-mb',L\('MB','MB'\)\)\+\s*item\('retail','is-node is-key is-key-retail',L\('Retail','Retail'\)\)/);
   assert.match(css, /\.cpRoadNode\.is-key\{top:20px;width:14px;height:14px;margin-left:-7px\}/);
   assert.match(css, /\.cpRoadNode\.is-key:is\(\.is-target,\.is-planned,\.is-late,\.is-warn,\.is-early\)::after\{content:'';position:absolute;inset:3px\}/);
   for (const key of ['exf', 'mb', 'retail'])
@@ -302,7 +302,7 @@ test('lost time: red range on the road, added from any milestone or the add choo
   // Boş kimlik kayıt okunduktan sonra seçilir (dolu aralığın üzerine yazılmaz).
   assert.match(view, /if\(!cache\.has\(lane\.ref\)\)\{\n    try\{await readOne\(lane\);\}[^\n]*\n    if\(pop!==state\)return;\n  \}\n  const id=freeLost\(lane\);/);
   assert.match(view, /\(lost\?`<button type="button" class="tbtn" data-pop-add="\$\{lost\}">\$\{esc\(L\('Kayıp zaman','Lost time'\)\)\}<\/button>`:''\)/);
-  assert.match(view, /item\('is-lost',L\('Kayıp zaman','Lost time'\)\)/);
+  assert.match(view, /item\('lost','is-lost',L\('Kayıp zaman','Lost time'\)\)/);
   assert.match(css, /\.cpRoadPeriod\.is-lost\{top:23px;height:8px\}/);
   assert.match(ui, /\.cpRoadPeriod\.is-lost,html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-lost i \{background:var\(--ui-danger\) !important/);
 });
@@ -336,4 +336,41 @@ test('Orders resolves window placeholders in page order and only requests missin
   assert.deepEqual(read(page).map(row => row._id), [12, 601, 401, 605]);
   assert.deepEqual(requests, [3]);
   assert.ok(page[1]._rmPending, 'the road view does not mutate the table slice');
+});
+
+test('legend filters match individual road features, including parallel work, periods and overlapping calendar bands', () => {
+  const R = require('../public/cp-road-engine');
+  const today = '2026-12-20', past = '2026-12-10', future = '2027-01-10';
+  const selected = new Set(), bands = [];
+  const section = (start, end) => view.slice(view.indexOf(start), view.indexOf(end));
+  const match = new Function('R', 'roadFilters', 'bandsOf',
+    section('const PHASES=', 'const PHASE_LABELS=') +
+    section('const when=m=>', 'function segmentsOf(') +
+    section('function* laneBands(', 'function trackHtml(') +
+    section('const KEY_DATES=', 'function drawLegend(') +
+    section('function matchesRoad(', 'function hasChecklists(') + 'return matchesRoad;')(R, selected, () => bands);
+  function keys(facts, entries = {}, checklists = []) {
+    const road = R.buildRoad({facts, entries, checklists, today, stage:'PRODUCTION', template:{items:{}}});
+    return [...view.matchAll(/item\('([^']+)','is-/g)].map(m => m[1]).filter(key => {
+      selected.clear();
+      selected.add(key);
+      return match({road, facts, checklists}, {}, R.ordinal(today));
+    });
+  }
+  assert.deepEqual(keys({}), []);
+  assert.deepEqual(keys({opd:past, exFactory:future, retail:future, inStore:'2027-01-15'}),
+    ['production','post','exf','mb','retail','done','target','elapsed','next']);
+  assert.deepEqual(keys({originalExFactory:past}), ['original']);
+  assert.deepEqual(keys({loading:past}), ['exf','warn','target']);
+  assert.deepEqual(keys({}, {inspection:{date:past,status:'failed'}}), ['late']);
+  assert.deepEqual(keys({}, {artwork:{start:past,status:'open',target:future}}), ['warn','target','elapsed','next']);
+  assert.deepEqual(keys({}, {ld:{date:today,status:'done',target:past}}), ['done','late']);
+  assert.deepEqual(keys({}, {closure:{date:past,until:today},lost1:{date:past,until:today,note:'Demo'}}), ['closure','lost']);
+  assert.deepEqual(keys({}, {}, [{id:'chk_demo01', name:'Demo'}]), ['checklist']);
+  for (const level of ['turkey','holiday','closure']) {
+    bands.push({level,from:past,to:past});
+    assert.deepEqual(keys({opd:today}), ['done']);
+    assert.deepEqual(keys({opd:past}), ['done',level]);
+    bands.pop();
+  }
 });
