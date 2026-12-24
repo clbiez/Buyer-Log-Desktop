@@ -8273,7 +8273,7 @@ function cpLogisticSegmentTitle(segment){
    göre farkı ve farkın kaynağı; ortada her segment ORTAK zaman ekseninde bir
    şerit (gerçekleşen / tarife / tahmin, bugün ve Retail çizgisi); altta farkın
    kalemleri. Sayılar tek kırılımdan (cpStageBreakdown) gelir, toplamları
-   gösterilen farka eşittir. Sipariş seviyesindeki tarihler bir kez yazılır.
+   gösterilen farka eşittir. ASAS onayı tüm gerçek IAS parsiyelleri için ortaktır.
    Yalnız açılan satırda çizilir (ek hazırlık / veri isteği yok). */
 // Odak: hangi yoldaki parsiyelin kırılımı gösterilir. Varsayılan en geç varan
 // (satırdaki fark yazısıyla aynı parsiyel: sunucu latestStage). Satır anahtarıyla
@@ -8295,6 +8295,19 @@ function cpLogisticFocusSegment(row,segments,tableKey){
 function cpFlowDateOf(ordinal){ const u=new Date(ordinal*86400000); return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate()); }
 function cpFlowFmt(ordinal){ return ordinal==null?'—':fmtDate(cpFlowDateOf(ordinal)); }
 function cpFlowPct(value){ return `${Math.round(value*100)/100}%`; }
+// ASAS onayı siparişten, talep ve Handover yalnız ilgili IAS satırından gelir.
+// Eski kayıtta talep tarihi kural bazı olarak taşınmış olabilir.
+function cpFlowStartPoints(row,segment){
+  if(segment.kind!=='partial'||segment.synthetic||segment.partialNo==null)return [];
+  const en=appLang==='en',st=segment.stage,why=st?.why;
+  const request=segment.loadingRequest||segment.basisDates?.loadingRequest||st?.ms?.loadingRequest||(why?.basis==='loadingRequest'?why.basisDate:null);
+  const points=[
+    {name:en?'Loading Request':'Yükleme Talebi',d:dateOrdinal(request)},
+    {name:en?'Shipment Approval Date':'Sevkiyat Onay Tarihi',d:dateOrdinal(row?.['Buying Son Onay Tarihi'])},
+    {name:'Handover',d:dateOrdinal(segment.handover||st?.ms?.handover)}
+  ];
+  return points[0].d==null&&points[1].d==null?[]:points.filter(p=>p.d!=null);
+}
 // Ortak eksen: tüm segmentlerin tarihleri + bugün + Retail; en az 3 hafta.
 function cpFlowAxis(row,segments,today){
   const points=[today];
@@ -8303,6 +8316,7 @@ function cpFlowAxis(row,segments,today){
   for(const segment of segments){
     if(!segment)continue;
     add(segment.handover);add(segment.arrival);add(segment.entry);
+    for(const p of cpFlowStartPoints(row,segment))points.push(p.d);
     const st=segment.stage;
     if(st){add(st.eta);if(st.ms)Object.values(st.ms).forEach(add);if(st.why){add(st.why.basisDate);add(st.why.ruleEta);}}
     if(segment.kind==='production'||segment.kind==='shortage')add(row&&row['Ex-factory']);
@@ -8371,6 +8385,7 @@ function cpFlowTrackHtml(axis,today,row,spec){
     }
   }
   const aria=[...spec.nodes].filter(node=>node.d!=null).sort((p,q)=>p.d-q.d).map(node=>node.title||node.label).join(', ');
+  if(spec.startDates)html+=`<div class="cpFlowStartDates" data-no-i18n>${spec.startDates.map(p=>`<span>${escapeHtml(p.name)} <b>${cpFlowFmt(p.d)}</b></span>`).join(' → ')}</div>`;
   return `<div class="cpFlowTrack" role="img" aria-label="${escapeHtml(aria||'—')}">${html}</div>`;
 }
 const cpFlowTone=days=>days>0?'late':days<0?'early':'ok';
@@ -8461,16 +8476,22 @@ function cpVesselLinkHtml(segment){
   const flow=window.BLOverviewGlobalFlow;
   const url=flow&&typeof flow.vesselFinderUrl==='function'?flow.vesselFinderUrl(segment.vesselName):'';
   if(!url)return '';
-  const en=appLang==='en',hull=flow.vesselHullName(segment.vesselName);
+  const en=appLang==='en';
   const title=en?`${segment.vesselName} · open in VesselFinder (the live position is shown on that site)`:`${segment.vesselName} · VesselFinder’da aç (canlı konum sitede görülür)`;
-  return `<a class="cpVesselLink" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}">${en?'Where is the vessel?':'Gemi nerede?'} <b data-no-i18n>${escapeHtml(hull)}</b> ↗</a>`;
+  return `<a class="cpVesselLink" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}">${en?'Where is the vessel?':'Gemi nerede?'} <b data-no-i18n>${escapeHtml(segment.vesselName)}</b> ↗</a>`;
 }
 function cpFlowLaneInfoHtml(row,segment,segments){
   const en=appLang==='en',priority=Number(segment.priority)||2;
+  const partial=segment.kind==='partial'&&!segment.synthetic&&segment.partialNo!=null;
+  const vessel=partial&&normalizeTransitDelType(segment.delType)!=='Uçak'?norm(segment.vesselName):''; // i18n-ignore
+  const link=vessel?cpVesselLinkHtml(segment):'';
   return `<div class="cpFlowLaneInfo cpLogisticDetailName">
       <div class="cpFlowLaneTitle"><b class="cpFlowRank" title="${escapeHtml(cpLogisticPriorityText(priority))}">${priority}</b><strong>${escapeHtml(cpLogisticSegmentTitle(segment))}</strong>${segment.sourceRow?`<small>IAS #${segment.sourceRow}</small>`:''}</div>
       <div class="cpFlowLaneMeta"><span class="cpLogisticQty">${fmtInt(segment.quantity)} <small>${en?'units':'adet'}</small></span>${badge(escapeHtml(statusDisplay(segment.status)||'—'),statusTone(segment.status))}<span>${escapeHtml(segment.delType?transitDelTypeDisplay(segment.delType):'—')}</span></div>
-      ${segment.handover?`<small>Handover ${fmtDate(coerceDateLoose(segment.handover))}</small>`:''}${cpVesselLinkHtml(segment)}${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}
+      ${segment.handover&&!cpFlowStartPoints(row,segment).length?`<small>Handover ${fmtDate(coerceDateLoose(segment.handover))}</small>`:''}
+      ${link||(vessel?`<span class="cpFlowCargo" data-no-i18n>${en?'Vessel':'Gemi'} <b>${escapeHtml(vessel)}</b></span>`:'')}
+      ${partial?`<span class="cpFlowCargo" data-no-i18n>${en?'Arrival Port':'Varış Liman'} <b>${escapeHtml(segment.arrivalPort||'—')}</b></span>`:''}
+      ${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}
     </div>`;
 }
 function cpFlowRetailText(row,eta){
@@ -8501,10 +8522,44 @@ function cpFlowResultHtml(row,segment,done,focus){
   const calculated=segment.kind==='production'||segment.kind==='shortage';
   return `<div class="cpFlowResult"><span class="cpFlowResultKey">${en?'Warehouse ETA':'Antrepo tarihi'}</span><strong>${fmtDate(coerceDateLoose(segment.arrival))||'—'}</strong>${calculated?`<small>${en?'Calculated from Ex-Factory':'Ex-Factory üzerinden hesaplandı'}</small>`:''}</div>`;
 }
+// Yalnız çizimi uzat. Gerçekleşen süre, aşama sapması ve kural planı kendi
+// başlangıçlarını korur. Aynı gündeki adımlar tek düğümde, tüm adlarıyla okunur.
+function cpFlowAddStart(spec,points,today){
+  if(!points.length)return;
+  spec.startDates=points;
+  const first=spec.nodes[0],byDay=new Map();
+  for(const p of points){
+    const label=`${p.name} ${cpFlowFmt(p.d)}`;
+    if(!byDay.has(p.d))byDay.set(p.d,[]);
+    byDay.get(p.d).push(label);
+  }
+  for(const [d,labels] of byDay){
+    const node=spec.nodes.find(n=>n.d===d);
+    if(!node){
+      spec.nodes.push({d,kind:d<=today?'done':'next',label:'',title:labels.join(' · ')});
+      continue;
+    }
+    if(labels.includes(node.label))node.label='';
+    node.title=[...labels,node.label].filter(Boolean).join(' · ');
+  }
+  // Daha geç bir ASAS onayı (ör. başka parsiyel) geçmişe doğru çizgi üretmez.
+  const days=[...byDay.keys()].filter(d=>!first||d<first.d).sort((a,b)=>a-b);
+  if(first)days.push(first.d);
+  const before=[];
+  for(let i=1;i<days.length;i++){
+    const a=days[i-1],b=days[i],duration=`${b-a} ${appLang==='en'?'d':'g'}`;
+    const title=`${cpFlowFmt(a)} → ${cpFlowFmt(b)} · ${duration}`;
+    if(a<today&&today<b){
+      before.push({a,b:today,style:'run',tone:'ok',title},{a:today,b,style:'next',tone:'ok',title});
+    }else before.push({a,b,style:b<=today?'done':'next',tone:'ok',label:duration,title});
+  }
+  spec.segments.unshift(...before);
+}
 function cpFlowLaneHtml(row,segment,segments,axis,today,focus){
   const priority=Number(segment.priority)||2;
   const done=segment.stage?null:cpSegmentRealized(row,segment);
   const spec=segment.stage&&segment.stage.eta?cpFlowStageSpec(segment,today):done?cpFlowRealizedSpec(done):cpFlowPlainSpec(row,segment,today);
+  cpFlowAddStart(spec,cpFlowStartPoints(row,segment),today);
   return `<div class="cpFlowLane priority-${priority}${focus===segment?' is-focus':''}" data-seg="${escapeHtml(segment.id||'')}">${cpFlowLaneInfoHtml(row,segment,segments)}${cpFlowTrackHtml(axis,today,row,spec)}${cpFlowResultHtml(row,segment,done,focus)}</div>`;
 }
 // Özet: odaktaki parsiyelin plana ve Retail'e göre farkı + farkın kaynağı (gruplara göre).
@@ -8555,8 +8610,7 @@ function cpLogisticDetailCardHtml(row,tableKey='cp'){
   const loaded=Math.max(0,toNum(row._logisticLoadedQty)||0);
   const shortage=Math.max(0,toNum(row._logisticShortageQty)||0);
   const remaining=Math.max(0,toNum(row._logisticRemainingQty)||Math.max(0,total-loaded));
-  // Ex-Factory ve Yükleme Onayı sipariş seviyesindedir: parsiyellerde tekrar
-  // edilmez, sipariş satırında bir kez yazılır. Handover ve antrepo tarihi parsiyel bazındadır.
+  // Sipariş özeti; gerçek IAS şeritleri aynı ASAS onayını zaman eksenine de taşır.
   const exFactory=coerceDateLoose(row&&row['Ex-factory']);
   const loadingApproval=coerceDateLoose(row&&row['Buying Son Onay Tarihi']);
   const today=dateOrdinal(new Date());

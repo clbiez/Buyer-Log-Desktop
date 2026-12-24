@@ -100,7 +100,7 @@ const FUNCTIONS = ['escapeHtml', 'fmtDate', 'coerceDateLoose', 'makeDateOnly', '
   'cpSegmentArrived', 'cpSegmentRealized', 'cpVesselLinkHtml', 'cpRealizedWhyText', 'resolveTransitDaysForValues', 'cpStageRunText', 'cpStageRunTitle', 'cpStageShiftText', 'cpStageShiftHtml', 'cpPartialViewShiftHtml',
   'cpStageGroupLabel', 'cpStageGroupsBetween', 'cpDaysEffectText', 'cpFlowDevText', 'cpStageBreakdown', 'cpStageItemText', 'cpStageWhyText',
   'cpLogisticFocusMap', 'cpLogisticFocusKey', 'cpLogisticLatestStageSegment', 'cpLogisticFocusSegment', 'cpFlowDateOf', 'cpFlowFmt', 'cpFlowPct', 'cpFlowAxis', 'cpFlowTicks', 'cpFlowMarks', 'cpFlowAxisHtml',
-  'cpFlowTrackHtml', 'cpFlowStageSpec', 'cpFlowRealizedSpec', 'cpFlowPlainSpec', 'cpFlowLaneInfoHtml', 'cpFlowRetailText', 'cpFlowResultHtml', 'cpFlowLaneHtml', 'cpFlowSummaryHtml', 'cpFlowWhyHtml',
+  'cpFlowStartPoints', 'cpFlowAddStart', 'cpFlowTrackHtml', 'cpFlowStageSpec', 'cpFlowRealizedSpec', 'cpFlowPlainSpec', 'cpFlowLaneInfoHtml', 'cpFlowRetailText', 'cpFlowResultHtml', 'cpFlowLaneHtml', 'cpFlowSummaryHtml', 'cpFlowWhyHtml',
   'cpLogisticDetailCardHtml', 'cpLogisticDetailRowHtml'];
 function loadClient(lang = 'tr') {
   // Statü çeviri tablolarının normalize yedekleri (app-main.js'teki üç satır olduğu gibi).
@@ -330,4 +330,64 @@ test('istemci: lejant + / − işaretinin ortalamaya göre olduğunu yazar (TR/E
     const flat = text(c.cpLogisticDetailRowHtml(row, [], false, 'cp'));
     assert.ok(flat.includes(late) && flat.includes(early), lang);
   }
+});
+
+test('IAS parsiyelinde gemi ve varış bağımsızdır, talep ve ASAS onayı ortak eksende Handover öncesinde görünür', () => {
+  const ov = { ...require('../server/db').defaultOverrides(), transitRules: RULE, transitAnalysis: model() };
+  const map = parse.parseAntrepoRows([
+    ias({ 'İthalat Dosya No': 'A', 'Gemi Ad': 'BLUE & SEA / 01', 'Varış Liman': 'Depo <1>', 'Yükleme Talep Tarih': iso(-41), 'Yükleme İthalat Onay Tarih': iso(-40), 'HANDOVER Tarihi': iso(-37) }),
+    ias({ 'İthalat Dosya No': 'B', 'Gemi Ad': 'SKY / 02', 'Varış Liman': 'İzmir', 'Yükleme Talep Tarih': iso(-39), 'HANDOVER Tarihi': iso(-30), 'Supplier Portal Statü':'Depoda', 'Tahmini Antrepo Giriş Tarihi':iso(-1) }),
+  ], ov);
+  const row = JSON.parse(JSON.stringify(parse.buildCPRowsFromASAS([{...order(),shipConf:new Date(todayUtc-39*DAY)}],map,ov)[0]));
+  const [a,b] = partials(row);
+  assert.deepEqual([a.arrivalPort,b.arrivalPort],['Depo <1>','İzmir']);
+  assert.equal(a.loadingRequest,iso(-41));
+  for (const lang of ['tr','en']) {
+    const c = loadClient(lang), today = c.dateOrdinal(iso(0)), axis = c.cpFlowAxis(row,[a,b],today);
+    assert.ok(axis.min < today-41);
+    const lane = seg => c.cpFlowLaneHtml(row,seg,[a,b],axis,today,null);
+    const first = lane(a), second = lane(b);
+    assert.match(first,/BLUE &amp; SEA \/ 01/);
+    assert.match(first,/Depo &lt;1&gt;/);
+    assert.doesNotMatch(first,/SKY|İzmir/);
+    assert.match(second,/SKY \/ 02/);
+    assert.match(second,/İzmir/);
+    assert.doesNotMatch(second,/BLUE|cpVesselLink/);
+    const request = lang==='en'?'Loading Request':'Yükleme Talebi';
+    const approval = lang==='en'?'Shipment Approval Date':'Sevkiyat Onay Tarihi';
+    assert.ok(first.includes(lang==='en'?'Arrival Port':'Varış Liman'));
+    for (const [html,offset,h] of [[first,-41,-37],[second,-39,-30]]) {
+      const dates = text(html.match(/<div class="cpFlowStartDates".*?<\/div>/)[0]);
+      assert.equal(dates,request+' '+c.cpFlowFmt(today+offset)+' → '+approval+' '+c.cpFlowFmt(today-39)+' → Handover '+c.cpFlowFmt(today+h));
+      assert.ok(html.includes('class="cpFlowNode is-done" style="left:'+c.cpFlowPct(axis.x(today+offset))+'"'));
+      assert.equal(html.split('class="cpFlowNode is-done" style="left:'+c.cpFlowPct(axis.x(today-39))+'"').length,2);
+    }
+    const plain = lane({...a,stage:null,arrivalPort:'',vesselName:''});
+    assert.match(plain,/cpFlowStartDates/);
+    assert.doesNotMatch(plain,/BLUE|İzmir|SKY/);
+    for(const extra of [{kind:'production'},{kind:'shortage'},{synthetic:'warehouse'}]){
+      assert.doesNotMatch(lane({...a,...extra,stage:null}),/cpFlowStartDates|BLUE|Depo &lt;/);
+    }
+  }
+});
+
+test('eksik veya aynı gün tarihlerinde çizgi uydurma adım üretmez ve gerçekleşen planı değiştirmez', () => {
+  const c=loadClient('en'), today=c.dateOrdinal(iso(0));
+  const seg={kind:'partial',partialNo:1,handover:iso(-4),loadingRequest:iso(-10)};
+  const points=row=>c.cpFlowStartPoints(row,seg);
+  const spec=c.cpFlowPlainSpec({},seg,today);
+  c.cpFlowAddStart(spec,points({}),today);
+  assert.deepEqual(Array.from(spec.segments,s=>[s.a,s.b]),[[today-10,today-4]]);
+  assert.deepEqual(Array.from(spec.startDates,p=>p.name),['Loading Request','Handover']);
+  const done={start:iso(-10),basis:'loadingRequest',entry:iso(-1),days:9,ruleDays:12,vsRule:3,ruleBasis:'loadingRequest'};
+  const realized=c.cpFlowRealizedSpec(done);
+  const before=JSON.stringify([realized.segments,realized.plan]);
+  c.cpFlowAddStart(realized,points({'Buying Son Onay Tarihi':iso(-7)}),today);
+  assert.equal(JSON.stringify([realized.segments,realized.plan]),before);
+  assert.equal(realized.nodes.length,4);
+  const same=c.cpFlowPlainSpec({},seg,today);
+  c.cpFlowAddStart(same,points({'Buying Son Onay Tarihi':seg.handover}),today);
+  assert.equal(same.nodes.length,2);
+  assert.match(same.nodes.find(n=>n.d===today-4).title,/Shipment Approval Date .* · Handover/);
+  assert.ok(same.segments.every(s=>s.b>s.a));
 });
