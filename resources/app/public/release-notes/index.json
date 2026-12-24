@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.54",
+      "publishedAt": "2026-12-24",
+      "title": {
+        "tr": "CP’de parsiyel sevkiyatlar ve varış limanları",
+        "en": "Partial shipments and arrival ports in CP"
+      },
+      "stats": {
+        "features": 2,
+        "improvements": 3,
+        "fixes": 3
+      },
+      "file": "release-notes/8.0.54/release.json"
+    },
+    {
       "version": "8.0.52",
       "publishedAt": "2026-12-21",
       "title": {
