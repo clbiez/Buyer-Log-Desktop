@@ -152,7 +152,8 @@ test('istemci sözleşmesi: yükleme seçili sütunları ister, ASAS kırılım�
   assert.match(lflSource, /function invalidateAsasGroupCache\(rows\)\{\n\s*analysisDatasetRevision\+=1;lflAnalysisCache\.clear\(\);lflScenarioCache\.clear\(\);/);
   // Hata yolunda yeniden yüklenemeyen eski veri sürümü de korunur.
   assert.match(lflSource, /trialRows:state\.trial\.rows,asas:state\.asas\}:null;/);
-  assert.match(lflSource, /state\.trial\.rows=preserved\.trialRows;state\.asas=preserved\.asas;/);
+  assert.match(lflSource, /state\.asas=preserved\.asas;\s*rebuildDimensionLabelIndex\(state\.serverRows\);/);
+  assert.match(lflSource, /if\(trialChanged\)applyTrialRows\(\);\s*else state\.rows=preserved\.rows;/);
   // Sütun adları sunucu listesinden; tam torba taraması yalnız eski sunucu için.
   assert.match(lflSource, /const set=new Set\(\(state\.asas&&state\.asas\.headers\)\|\|\[\]\);\n\s*\/\/[^\n]*\n\s*if\(!state\.asas\|\|state\.asas\.legacy\)/);
   // TR/EN: yeni yükleme ve hata metinleri iki dilde.

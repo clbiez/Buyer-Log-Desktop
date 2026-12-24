@@ -2470,7 +2470,8 @@
       const key=String(id),found=byId.get(key);
       return [key,found?trialDraftFromModel(found.model,scope,item):{...trialClone(item),fob:null,priceSource:'fob',priceBase:null}];
     }));
-    const seeds=Array.isArray(options.seedIds)?options.seedIds.map(String):(working.size?[]:(bridge.selectedIds?.()||[]).map(String));
+    // Koleksiyon seçimi sepetten bağımsızdır. Yalnız açıkça gönderilen modelleri ekle.
+    const seeds=Array.isArray(options.seedIds)?options.seedIds.map(String):[];
     let skipped=0;
     seeds.forEach(id=>{const found=byId.get(id);if(found&&!found.ordered&&!found.dropped){if(!working.has(id))working.set(id,trialDraftFromModel(found.model,scope));}else skipped++;});
     const touched=new Map([...(state.trial.pendingCorrections||new Map())].filter(([id])=>working.has(String(id))).map(([id,fields])=>[String(id),new Set([...(fields||[])].filter(field=>field!=='fob'))])),suggestionCache=new Map();
@@ -3364,7 +3365,13 @@
     }catch(err){
       setLoadingView(false);
       if(preserved){
-        state.serverRows=preserved.serverRows;state.rows=preserved.rows;state.meta=preserved.meta;state.source=preserved.source;state.loadedAt=preserved.loadedAt;state.trial.rows=preserved.trialRows;state.asas=preserved.asas;rebuildDimensionLabelIndex(state.serverRows);render();
+        // İstek sürerken Trial kaldırılmış veya değiştirilmişse eski sepeti geri yükleme.
+        const trialChanged=state.trial.rows!==preserved.trialRows;
+        state.serverRows=preserved.serverRows;state.meta=preserved.meta;state.source=preserved.source;state.loadedAt=preserved.loadedAt;state.asas=preserved.asas;
+        rebuildDimensionLabelIndex(state.serverRows);
+        if(trialChanged)applyTrialRows();
+        else state.rows=preserved.rows;
+        render();
       }else{
         state.serverRows=[];state.asas=asasColumnsState();rebuildDimensionLabelIndex([]);state.trial.rows=[];state.rows=[];state.meta={warnings:[err.message],rowCount:0};state.source=null;if(state.initialized)render();
       }
