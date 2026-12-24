@@ -2113,6 +2113,11 @@ button.cpStageShift{margin-left:auto;padding:0;text-align:inherit;cursor:pointer
 .cpFlowLane+.cpFlowLane{margin-top:2px;}
 .cpFlowLane::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;}
 .cpFlowLaneInfo{gap:3px;}
+.cpFlowCargo,.cpFlowLaneInfo .cpVesselLink{white-space:normal;overflow-wrap:anywhere;text-align:left;}
+.cpFlowTrack:has(.cpFlowStartDates){height:auto;padding-top:64px;}
+.cpFlowTrack:has(.cpFlowStartDates) :is(.cpFlowTick,.cpFlowMark){height:64px;}
+.cpFlowStartDates{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;text-align:left;}
+.cpFlowStartDates span{white-space:nowrap;}
 .cpFlowLaneTitle{display:flex;align-items:baseline;gap:6px;min-width:0;}
 .cpFlowLaneTitle strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cpFlowRank{flex:0 0 18px;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;align-self:center;}

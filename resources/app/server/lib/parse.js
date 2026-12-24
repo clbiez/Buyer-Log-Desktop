@@ -1755,6 +1755,10 @@ const ANTREPO_COLUMN_RULES = {
     aliases: ['GEMIAD', 'GEMIADI', 'VESSELNAME', 'SHIPNAME'],
     contains: ['GEMIAD', 'VESSELNAME', 'SHIPNAME'],
   },
+  arrivalPort: {
+    exact: ['Varış Liman', 'Dim_Ithalat[Varış Liman]', 'Dim_Ithalat.Varış Liman'],
+    aliases: ['VARISLIMAN', 'VARISLIMANI', 'ARRIVALPORT', 'PORTOFDISCHARGE'],
+  },
   // Gemi Hat Bilgisi (Süveyş Kanalı / Ümit Burnu). Zorunlu değildir; yalnız
   // Global Flow'un deniz koridorunu seçmesi için parsiyele taşınır.
   seaRoute: {
@@ -1951,6 +1955,7 @@ function* parseAntrepoMatrixSteps(rows, ruleValue) {
     const containerNo = norm(cell(row, 'containerNo'));
     const vesselName = norm(cell(row, 'vesselName'));
     const seaRoute = norm(cell(row, 'seaRoute'));
+    const arrivalPort = norm(cell(row, 'arrivalPort'));
     const colour = norm(cell(row, 'colour'));
     const model = norm(cell(row, 'model'));
     const ccode = extractCcode(row);
@@ -1988,7 +1993,7 @@ function* parseAntrepoMatrixSteps(rows, ruleValue) {
     if (iasOrderQtyInvalid && blankIasOrderQtyRows.length < warningDetailLimit) blankIasOrderQtyRows.push(warningRow());
     const incoming = {
       ocode: orderCodeKey(oc), _matchOcode: exactOrderCodeKey(oc), colour, model, ccode,
-      importFile, containerNo, vesselName, seaRoute,
+      importFile, containerNo, vesselName, seaRoute, arrivalPort,
       statu, arr, vasita, handover,
       loadedQty: Number.isFinite(loadedQty) && loadedQty >= 0 ? loadedQty : null,
       iasOrderQty: Number.isFinite(iasOrderQty) && iasOrderQty > 0 ? iasOrderQty : null,
@@ -2258,6 +2263,7 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
   const source = Array.isArray(segments) ? segments : [];
   return source.map(segment => {
     const ias = segment && segment._iasRow ? segment._iasRow : null;
+    const basisDates = ias && needBasis ? iasBasisDates(ias) : null;
     return {
       // 'manual' bakiye parsiyel gibi davranır ama kimliği IAS parsiyelinin 'partial-0' kimliğiyle çakışmamalıdır.
       id: `${segment && segment._segmentKind === 'production' ? 'production' : (segment && segment._segmentKind === 'shortage' ? 'shortage' : (segment && segment._segmentKind === 'manual' ? 'manual' : 'partial'))}-${Number(segment && segment._segmentIndex) || 0}`,
@@ -2281,7 +2287,10 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
       entry: ias && ['DEPODA', 'RETAILE AKTARIM BEKLENIYOR'].includes(antrepoStatusKey(segment && segment._status))
         ? (cpActualEntry(ias) || null) : null,
       // Kural bazı tarihleri (yalnız Handover dışı bazlı kural varsa okunur).
-      basisDates: ias && needBasis ? iasBasisDates(ias) : null,
+      basisDates,
+      // Şeridin başlangıcı kural bazından ve aşama tahmininin varlığından bağımsızdır.
+      loadingRequest: basisDates ? basisDates.loadingRequest : (ias && iasMilestoneIso(ias, 'loadingRequest')) || null,
+      arrivalPort: antrepoIasText(ias, 'arrivalPort'),
       // Backlog 'YÜKLEME TİPİ' ile aynı kural: IAS ham yazımı (GEMI/UCAK) filtrede ayrı değer olmaz.
       delType: normalizeTransitDelType(segment && segment._delType) || norm(segment && segment._delType),
       handover: ias ? (toDateOnly(ias.handover) || null) : null,

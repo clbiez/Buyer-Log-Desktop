@@ -95,6 +95,7 @@ const FIELD_CATALOGUE = {
     { header: 'İthalat Dosya No', required: true, usedBy: 'IAS Satır Tablosu', aliases: ['ITHALAT DOSYA NO', 'IMPORT FILE NO', 'IMPORT FILE NUMBER', 'DOSYA NO'] },
     { header: 'Konteyner No', usedBy: 'IAS Parsiyel Detayı', aliases: ['KONTEYNER NUMARASI', 'CONTAINER NO', 'CONTAINER NUMBER'] },
     { header: 'Gemi Ad', usedBy: 'IAS Parsiyel Kimliği', aliases: ['GEMI ADI', 'VESSEL NAME', 'SHIP NAME'] },
+    { header: 'Varış Liman', usedBy: 'IAS Parsiyel Detayı', aliases: ['VARIS LIMANI', 'ARRIVAL PORT', 'PORT OF DISCHARGE'], exactOnly: true },
     { header: 'Gemi Hat Bilgisi', usedBy: 'IAS Parsiyel Kimliği', aliases: ['GEMI HAT BILGISI', 'SEA ROUTE', 'SHIPPING ROUTE'] },
     { header: 'Supplier Portal Statü Detay', usedBy: 'IAS Parsiyel Kimliği', aliases: ['SUPPLIER PORTAL STATUS DETAIL', 'STATU DETAY', 'STATUS DETAIL'] },
     { header: 'Yükleme Talep Tarih', usedBy: 'IAS Parsiyel Kimliği', aliases: ['YUKLEME TALEP TARIHI', 'LOADING REQUEST DATE'] },
@@ -211,7 +212,7 @@ function autoMapColumns(role, modelColumns) {
       if (found && !taken.has(found)) { hit = found; break; }
     }
     // 2) içerme (kısa takma adlar hariç — "FOB" her şeyi yakalar)
-    if (!hit) {
+    if (!hit && !field.exactOnly) {
       for (const candidate of candidates) {
         const key = fieldKey(candidate);
         if (key.length < 5) continue;
@@ -273,6 +274,10 @@ function autoMapSchema(role, schema) {
            ...columns.filter(entry => fieldKey(entry.table) !== 'DATES'), ...measures]
         : measures.concat(columns);
     let hit = null;
+    // Varış Liman aynı adla başka boyutlarda da bulunabilir.
+    if (role === 'antrepo' && field.header === 'Varış Liman') {
+      ordered.sort((a, b) => Number(sameTable(b, 'Dim_Ithalat')) - Number(sameTable(a, 'Dim_Ithalat')));
+    }
     // 1) birebir ad eşleşmesi. IAS satır alanlarında sütunlar ölçülerden önce gelir.
     for (const candidate of candidates) {
       const key = fieldKey(candidate);
@@ -280,7 +285,7 @@ function autoMapSchema(role, schema) {
       if (hit) break;
     }
     // 2) içerme — kısa takma adlar hariç ("FOB" tek başına her şeyi yakalar)
-    if (!hit) {
+    if (!hit && !field.exactOnly) {
       for (const candidate of candidates) {
         const key = fieldKey(candidate);
         if (key.length < 5) continue;
