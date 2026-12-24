@@ -28,7 +28,7 @@ test('Road view is a lazy third CP view next to Table and Report, with TR/EN lab
 test('app-main wires the view to the current CP page and keeps Report and Road mutually exclusive', () => {
   const adapter = main.slice(main.indexOf('function ensureCpRoadView(){'), main.indexOf('function openCpRoadView(){'));
   assert.match(adapter, /ensureFeature\('cpRoad'\)/);
-  assert.match(adapter, /rows:\(\)=>tableRangeVisibleRows\('cp'\),total:\(\)=>tableRangeTotalRows\('cp'\)/);
+  assert.match(adapter, /\.\.\.roadTableSource\('cp'\)/);
   assert.match(adapter, /ref:row=>lineKeyOfRow\(row\)/);
   assert.match(adapter, /identity:row=>\(\{orderCode:lineCodeOfRow\(row\),\.\.\.lineIdentity\(row\)\}\)/);
   assert.match(adapter, /canManageTemplate:\(\)=>window\.BLHasPermission\?\.\('manageBusinessRules'\)===true/);
@@ -310,8 +310,8 @@ test('lost time: red range on the road, added from any milestone or the add choo
 test('Orders has a separate read-only Road view using the current Orders page and permissions', () => {
   const menu = html.slice(html.indexOf('id="ordersViewPickerMenu"'), html.indexOf('id="ordersActiveFilters"'));
   assert.match(menu, /data-table-report="orders"[\s\S]*data-orders-road-toggle[^>]*aria-pressed="false"[\s\S]*data-i18n-tr="Yol görünümü" data-i18n-en="Road view"/);
-  assert.match(main, /tableRangeVisibleRows\('orders'\)/);
-  assert.match(main, /tableRangeTotalRows\('orders'\)/);
+  const adapter = main.slice(main.indexOf('function ensureOrdersRoadView(){'), main.indexOf('function scheduleOrdersRoadView(){'));
+  assert.match(adapter, /\.\.\.roadTableSource\('orders'\),loadedRows:ordersRoadRows/);
   assert.match(main, /canEdit:\(\)=>false/);
   assert.match(main, /canReadMilestones:\(\)=>window\.BLCanAccessArea\?\.\('cp'\)===true/);
   assert.match(view, /activeTab!==tableKey/);

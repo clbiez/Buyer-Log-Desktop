@@ -56,6 +56,30 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.route('**/api/collection-images/road-demo**',route=>route.fulfill({contentType:'image/png',body:Buffer.from(png.split(',')[1],'base64')}));
   await page.evaluate(()=>{const base=window.tableRowImageSource;window.tableRowImageSource=row=>{const r=base(row);return tableRangeVisibleRows('cp').indexOf(row)<3?{...r,has:true,source:'/api/collection-images/road-demo'}:r;};});
 
+  // Arama bir sabitlenen siparişi buluyor, diğeri filtre dışında. Sayfalanan bölüm boş.
+  const pin=await page.evaluate(()=>{
+    const rows=tableRangeVisibleRows('cp'),row=rows[2];
+    rowPinToggleRows('cp',[row,rows[3]]);
+    return {key:lineKeyOfRow(row),code:String(lineCodeOfRow(row))};
+  });
+  await page.fill('#cpSearch',pin.code);
+  await page.waitForFunction(key=>{
+    const rows=document.getElementById('cpTable')._blRenderedRows;
+    return tableRangeVisibleRows('cp').length===0&&rows.length===1&&lineKeyOfRow(rows[0])===key;
+  },pin.key);
+  await page.evaluate(()=>document.querySelector('[data-cp-road-toggle]').click());
+  await page.waitForFunction(()=>document.querySelector('.cpRoadLane,.cpRoadEmpty'));
+  assert.deepEqual(await page.locator('.cpRoadLane').evaluateAll(nodes=>nodes.map(n=>n.dataset.roadRef)),[pin.key]);
+  assert.match(await page.locator('[data-road-count]').innerText(),/^1 \/ 1 /);
+  await page.fill('#cpSearch','');
+  await page.waitForFunction(()=>{
+    const rows=document.getElementById('cpTable')._blRenderedRows,lanes=document.querySelectorAll('.cpRoadLane');
+    return rows.length>2&&lanes.length===rows.length&&rows.every((row,i)=>lineKeyOfRow(row)===lanes[i].dataset.roadRef);
+  });
+  await page.click('[data-road-exit]');
+  await page.evaluate(()=>rowPinStore().unpin('orders',rowPinQueryKeys()));
+  await page.waitForFunction(()=>!document.querySelector('#cpTable .blPinBand'));
+
   // Rapor görünümünü aç, sonra Yol: Rapor kapanmalı.
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>window.BLTableReportInline?.isActive('cp'));

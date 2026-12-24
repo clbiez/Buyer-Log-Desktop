@@ -6542,6 +6542,16 @@ function roadFieldText(tableKey,row,key){
   const column=roadColumnDef(tableKey,key);if(!column||!row)return '';
   try{return norm(tableCellDisplayText(tableKey,column,row,column.type==='num'?computeFlags(row):null));}catch(_){return '';}
 }
+// Sayfalama yalnız sabitlenmeyenleri içerir. Yol, tablonun görünür pinleri başa
+// eklediği son diziyi paylaşır. Pencere güncellemeleri de bu diziye yazılır.
+function roadTableSource(tableKey){
+  const table=()=>document.getElementById(TABLE_REPORT_TABLE_IDS[tableKey]);
+  return {
+    table,
+    rows:()=>table()?._blRenderedRows??tableRangeVisibleRows(tableKey),
+    total:()=>tableRangeTotalRows(tableKey)+(_rowPinLastPlan.get(tableKey)?.shown.length||0),
+  };
+}
 function ensureCpRoadView(){
   if(window.BLCpRoadView)return Promise.resolve(window.BLCpRoadView);
   if(cpRoadLoad)return cpRoadLoad;
@@ -6549,8 +6559,7 @@ function ensureCpRoadView(){
   cpRoadLoad=(perf&&perf.ensureFeature?perf.ensureFeature('cpRoad'):Promise.reject(new Error('BLPerf unavailable'))).then(()=>{
     const api=window.BLCreateRoadView('cp');
     api.register({
-      table:()=>document.getElementById('cpTable'),
-      rows:()=>tableRangeVisibleRows('cp'),total:()=>tableRangeTotalRows('cp'),
+      ...roadTableSource('cp'),
       ref:row=>lineKeyOfRow(row),
       identity:row=>({orderCode:lineCodeOfRow(row),...lineIdentity(row)}),
       dateIso:cpRoadDateIso,
@@ -6618,8 +6627,7 @@ function ensureOrdersRoadView(){
     const api=window.BLCreateRoadView('orders');
     const sync=()=>document.querySelectorAll('[data-orders-road-toggle]').forEach(button=>button.setAttribute('aria-pressed',String(api.isActive())));
     api.register({
-      table:()=>document.getElementById('ordersTable'),
-      rows:()=>tableRangeVisibleRows('orders'),total:()=>tableRangeTotalRows('orders'),loadedRows:ordersRoadRows,
+      ...roadTableSource('orders'),loadedRows:ordersRoadRows,
       ref:row=>lineKeyOfRow(row),identity:row=>({orderCode:lineCodeOfRow(row),...lineIdentity(row)}),
       dateIso:cpRoadDateIso,serverBacked:()=>window.SERVER_BACKED===true,
       canReadMilestones:()=>window.BLCanAccessArea?.('cp')===true,canEdit:()=>false,

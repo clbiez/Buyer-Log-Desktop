@@ -68,6 +68,40 @@ test('legacy path: pinned rows leave the paged rest; outside-filter pins appear 
   assert.equal(fns.rowPinTablePlan('orders',view,{}).collapsed,false,'collapse is per screen');
 });
 
+test('Road uses the final pinned page and counts only displayed pins in CP and Orders',()=>{
+  const {fns,ctx,elements}=load({
+    TABLE_REPORT_TABLE_IDS:{cp:'cpTable',orders:'ordersTable'},_tableRangeViews:new Map(),_rowPinLastPlan:new Map(),
+  },['tableRangeVisibleRows','tableRangeTotalRows','roadTableSource']);
+  const rows=[1,2,3,4].map(i=>orderRow(i,`L${i}|M${i}|C`));
+  ctx.state.cp.rows=ctx.state.orders.rows=rows;
+  const store=fns.rowPinStore();
+  store.pin('orders',[{key:rows[1].key},{key:rows[3].key}]);
+  for(const key of ['cp','orders']){
+    const table={};
+    elements.set(key+'Table',table);
+    const road=fns.roadTableSource(key);
+    const draw=(filtered,expected,total)=>{
+      const plan=fns.rowPinTablePlan(key,filtered,{});
+      ctx._rowPinLastPlan.set(key,plan);
+      const rest=plan?plan.rest:filtered,visibleRows=rest.slice(0,1);
+      ctx._tableRangeViews.set(table,{rows:rest,visibleRows});
+      table._blRenderedRows=plan?[...plan.shown,...visibleRows]:visibleRows;
+      assert.equal(road.rows(),table._blRenderedRows,'reuse the table page, including live window replacements');
+      assert.deepEqual(ids(road.rows()),expected);
+      assert.equal(road.total(),total);
+      assert.equal(fns.tableRangeVisibleRows(key),visibleRows,'report pagination stays independent');
+    };
+    draw([rows[1]],[2],1);
+    draw(rows.slice(0,3),[2,1],3);
+    ctx.rowPinView.reveal[key]=true;
+    draw(rows.slice(0,3),[2,4,1],4);
+    store.setCollapsed(key,true);
+    draw(rows.slice(0,3),[1],2);
+    ctx.rowPinView.only[key]=true;
+    draw(rows.slice(0,3),[2,4],2);
+  }
+});
+
 test('change marker and completion suggestion come from tracked fields, never silently unpin',()=>{
   const {fns,ctx}=load();
   const row=orderRow(1,'L1|M1|C',{'Ex-factory':'2027-02-01',STATUS:'Yolda'}); // i18n-ignore
