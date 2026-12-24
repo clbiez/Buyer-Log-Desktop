@@ -67,6 +67,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-trial-clear-basket",
+      "type": "fix",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "Trial kaldırıldığında sepet boş kalır",
+        "en": "The basket stays empty after you remove a trial"
+      },
+      "body": {
+        "tr": "Aktif trialı kaldır düğmesi, filtre dışında kalanlar dahil tüm modelleri sepetten çıkarır. Koleksiyon’daki seçiminiz korunur. Modelleri tekrar eklemek için Koleksiyon’dan LFL Trial’a gönderin.",
+        "en": "Remove active trial clears every model from the basket, including those outside the active filters. Your Collection selection stays intact. To add models again, send them to LFL Trial from Collection."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
