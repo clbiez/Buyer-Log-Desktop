@@ -429,8 +429,8 @@ function calculate(snapshot, input = {}, runtime = buildIndex(snapshot)) {
   const fxTable = snapshot.fx && snapshot.fx.TRY || {};
   const previousInStoreMonth = requireMonth(input.previousInStoreMonth, 'Geçen depo ayı', null, { optional: true });
   const newInStoreMonth = requireMonth(input.newInStoreMonth, 'Yeni depo ayı', null, { optional: true });
-  if (previousInStoreMonth && previousOrderMonth && previousInStoreMonth < previousOrderMonth) throw modelError('Geçen In Store ayı, Geçen sipariş ayı tarihinden eski olamaz.', 'MONTH_ORDER_INVALID', { later: previousInStoreMonth, earlier: previousOrderMonth });
-  if (newInStoreMonth && newInStoreMonth < newOrderMonth) throw modelError('Yeni In Store ayı, Yeni sipariş ayı tarihinden eski olamaz.', 'MONTH_ORDER_INVALID', { later: newInStoreMonth, earlier: newOrderMonth });
+  if (previousInStoreMonth && previousOrderMonth && previousInStoreMonth < previousOrderMonth) throw modelError('Geçen RETAIL Depo ayı, Geçen sipariş ayı tarihinden eski olamaz.', 'MONTH_ORDER_INVALID', { later: previousInStoreMonth, earlier: previousOrderMonth });
+  if (newInStoreMonth && newInStoreMonth < newOrderMonth) throw modelError('Yeni RETAIL Depo ayı, Yeni sipariş ayı tarihinden eski olamaz.', 'MONTH_ORDER_INVALID', { later: newInStoreMonth, earlier: newOrderMonth });
   const separateTryPeriods = Boolean(input.separateTryPeriods);
   const previousTryOrderMonth = separateTryPeriods ? requireMonth(input.previousTryOrderMonth, 'TR geçen sipariş ayı', runtime) : previousOrderMonth;
   const previousTryInStoreMonth = separateTryPeriods ? requireMonth(input.previousTryInStoreMonth, 'TR geçen depo ayı', null, { optional: true }) : previousInStoreMonth;
