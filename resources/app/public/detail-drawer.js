@@ -132,7 +132,7 @@ function includePlmDetailColumns(rows,columns,options={}){
 
 /* Kalabalık PLM kumaş / artwork hücresi tablolardaki kart özetiyle çizilir
    (BLCellChips.cardHtml). Yalnız görünüm: arama, filtre, kopyala ve Excel aynı
-   ham metni kullanır. Koleksiyon "fabric" alanı da PLM kumaş metnidir; kumaş
+   ham metni kullanır, aynı PLM kumaşı tek etikette birleşir. Koleksiyon "fabric" alanı da PLM kumaş metnidir; kumaş
    kodu taşımayan serbest metin düz metin kalır. */
 const CARD_FABRIC_KEYS=new Set(PLM_FABRIC_ALIASES.concat('fabric').map(value=>value.toLowerCase())); // i18n-ignore — kaynak alan adı
 const CARD_ARTWORK_KEYS=new Set(PLM_ARTWORK_ALIASES.map(value=>value.toLowerCase()));
@@ -402,6 +402,10 @@ function valueOf(col,row){
 function excelValueOf(col,row){
   const raw=rawValueOf(col,row);
   if(!hasValue(raw))return '';
+  if(typeof raw==='string'&&root.BLFabricCards?.groupedRawText&&cardKindOf(col)==='fabric'){
+    const grouped=root.BLFabricCards.groupedRawText(raw);
+    if(grouped!==raw)return grouped;
+  }
   const schema=columnSchema(col,active&&active.rows||[row]);
   if(raw instanceof Date&&!Number.isNaN(raw.getTime())&&(!schema||!['date','datetime'].includes(schema.dataType)))return raw;
   if(schema&&typeof schema.excelValue==='function')return schema.excelValue(raw,{row});
@@ -417,7 +421,10 @@ function excelFormatOf(col,row){
   if(format)return format;
   return raw instanceof Date&&!Number.isNaN(raw.getTime())?(root.BLExcelDates?.DATE_FORMAT||'dd"/"mm"/"yy'):'';
 }
-function textValue(col,row){const value=valueOf(col,row);return value==null?'':String(value);}
+function textValue(col,row){
+  const value=valueOf(col,row),text=value==null?'':String(value);
+  return text&&root.BLFabricCards?.groupedRawText&&cardKindOf(col)==='fabric'?root.BLFabricCards.groupedRawText(text):text;
+}
 function modelIdentity(row){
   const nested=row&&typeof row==='object'?(row.row||row.raw||null):null;
   const get=(...keys)=>{
@@ -665,8 +672,9 @@ function reportColumns(){
 }
 function reportCell(col,row){
   const part=field=>{
-    const raw=textValue(field,row),text=clean(raw);if(!text||text==='—')return null;
-    const kind=cardKindOf(field);
+    const raw=valueOf(field,row),kind=cardKindOf(field);
+    const text=clean(kind==='fabric'?root.BLFabricCards?.groupedRawText?.(raw)??raw:raw);
+    if(!text||text==='—')return null;
     const card=kind?root.BLCellChips?.cardHtml?.(kind,raw):null;
     if(card)return {field,text,card:true,html:'<div class="blDetailCardCell '+escapeHtml(card.cls)+'" data-card-kind="'+kind+'" title="'+escapeHtml(card.title)+'">'+card.inner+'<span class="blDetailSrText">'+escapeHtml(text)+'</span></div>'};
     let html=escapeHtml(text);

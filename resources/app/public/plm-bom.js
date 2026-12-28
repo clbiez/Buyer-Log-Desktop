@@ -180,18 +180,19 @@
         const ai = entry.ai || {};
         const artwork = context.moduleId === 'collection' ? window.BLCollectionArtworkDetail : null;
         const summary = artwork ? artwork.summaryFor(entry) : isSet ? (entry.artworkSummary || entry.summary || L('Baskı yok', 'No print')) : (entry.hasPrint ? entry.summary : L('Baskı yok', 'No print'));
-        const setRows = setComponents.map(item => `<tr>
+        const fabrics = window.BLFabricCards.componentFabricCells(setComponents);
+        const setRows = setComponents.map((item, index) => `<tr>
           <td><b>${esc(item.label || '—')}</b></td>
           <td>${esc(item.childPlmId || '—')}</td>
           <td>${esc(item.childStyleName || '—')}</td>
           <td>${esc(item.specialCode || '—')}</td>
-          <td>${esc(item.fabric || '—')}</td>
+          ${fabrics[index] ? `<td rowspan="${fabrics[index].span}">${esc(fabrics[index].text || '—')}</td>` : ''}
           <td>${esc(item.bomSummary || L('Baskı yok', 'No print'))}</td>
         </tr>`).join('');
         body.innerHTML = `
           <div class="cpaChips">
             <div class="cpaChip is-static"><span class="l">${esc(L('Baskı', 'Print'))}</span><b>${esc(summary)}</b></div>
-            ${isSet && entry.fabricSummary ? `<div class="cpaChip is-static"><span class="l">${esc(L('Kumaş', 'Fabric'))}</span><span class="q">${esc(entry.fabricSummary)}</span></div>` : ''}
+            ${isSet && entry.fabricSummary ? `<div class="cpaChip is-static"><span class="l">${esc(L('Kumaş', 'Fabric'))}</span><span class="q">${esc(window.BLFabricCards.groupedRawText(entry.fabricSummary))}</span></div>` : ''}
             <div class="cpaChip is-static"><span class="l">${esc(L('Kaynak', 'Source'))}</span><span class="q">CoreNectum BOM · ${esc(dateTime(entry.fetchedAt))}</span></div>
             <div class="cpaChip is-static"><span class="l">AI</span><span class="cpaPlm tone-${toneForAi(ai)}">${esc(aiText(ai))}</span>${ai.model ? `<span class="q">${esc(ai.model)}${ai.confidence ? ' · ' + esc(ai.confidence) : ''}</span>` : ''}</div>
           </div>

@@ -87,13 +87,17 @@ function coreSerializeFilters(bucket){
   });
   return out;
 }
+// Keep legacy raw PLM filter keys, only compact previously saved display labels.
+function fabricFilterValues(values){
+  return new Set(Array.from(values||[],value=>/^[A-Z] · /.test(value)?window.BLFabricCards.groupedRawText(value):value));
+}
 function coreDeserializeFilters(bucket){
   const out={};
   Object.entries(bucket||{}).forEach(([key,entry])=>{
     if(!entry)return;
     out[key]={
       granularity:entry.granularity||null,
-      values:new Set(entry.values||[]),
+      values:key==='Fabric (PLM)'?fabricFilterValues(entry.values):new Set(entry.values||[]),
       numericRule:entry.numericRule||null,
       quickPriority:!!entry.quickPriority,
       quickExf:!!entry.quickExf,
@@ -24266,7 +24270,7 @@ function serializeColFilters(cf){
 function deserializeColFilters(cf){
   const out = {};
   Object.entries(cf||{}).forEach(([k,v])=>{
-    out[k]={granularity:v.granularity,values:new Set(v.values||[]),numericRule:v.numericRule||null,quickPriority:!!v.quickPriority,quickExf:!!v.quickExf};
+    out[k]={granularity:v.granularity,values:k===CP_FABRIC_PLM_KEY?fabricFilterValues(v.values):new Set(v.values||[]),numericRule:v.numericRule||null,quickPriority:!!v.quickPriority,quickExf:!!v.quickExf};
     // Yalnız kumaş kartı alan süzgeci kayıtlıysa boş değer kümesi satırları elememeli.
     if(v.fabricDetails&&typeof v.fabricDetails==='object'){out[k].fabricDetails=v.fabricDetails;if(v.hasValues===false)delete out[k].values;}
   });
@@ -34539,6 +34543,7 @@ function saveKolRows(){
 // Locale-specific month labels are never filter identities. Keep old saved
 // TR/EN filter selections usable without rewriting Collection model records.
 function kolCanonicalFilterSelection(key,values){
+  if(key==='fabric')return fabricFilterValues(values);
   return new Set((Array.isArray(values)?values:[]).map(value=>
     key==='inStoreMonth'?(kolMonthCode(value)||norm(value)):String(value)));
 }
@@ -38170,6 +38175,12 @@ function renderKol(){
         // Artwork Detayı: PLM'e ait değer bölge kartlarıyla gösterilir; aynı
         // textarea düzenleme/kopyalama için hücrede kalır (özet biçimli manuel değer de kartlanır; serbest metin düz kalır).
         const art=c.k==='artworkDetail'?window.BLCollectionArtworkDetail?.cellCards?.(r,val):null;
+        // Keep the original textarea for editing uncoded PLM sets.
+        const fabric=c.k==='fabric'?kolFabricApi()?.groupedRawText(val):null;
+        if(fabric&&fabric!==val){
+          html+=`<td class="editTd kolFabricPlain"${rc}><span title="${escapeHtml(fabric)}">${escapeHtml(fabric)}</span><textarea class="editCell kolTextCell" data-id="${r.id}" data-k="fabric">${escapeHtml(String(val))}</textarea></td>`;
+          return;
+        }
         html+=`<td class="editTd${art?' '+art.cls:''}"${rc}>${art?art.inner:''}<textarea class="editCell kolTextCell" data-id="${r.id}" data-k="${c.k}">${escapeHtml(String(val))}</textarea></td>`;}
     });
     tr.innerHTML=html;
@@ -41166,7 +41177,7 @@ const kolFabricDismissed=new Set();
 const KOL_FABRIC_AUTO_LIMIT=200;
 function kolFabricApi(){return window.BLFabricCards||null;}
 /* Hücredeki kumaşlar: tek kumaş ya da takım modelde "A - 3859-…", "B - 361819-…". */
-function kolFabricParts(raw){const api=kolFabricApi();return api?api.parts(raw):[];}
+function kolFabricParts(raw){const api=kolFabricApi();return api?api.displayParts(raw,kolFabricCards):[];}
 /* Yapıştırılan/yazılan kumaş metni → kanonik PLM metni (BLFabricCards.resolveInput). */
 function kolFabricResolveInput(raw){
   const api=kolFabricApi();if(!api)return String(raw??'');
@@ -41316,6 +41327,7 @@ function fabricCardCellModel(val){
 /* Kumaş hücresinin içi: Koleksiyon, CP ve Orders aynı görünümü kullanır. */
 function fabricCardCellParts(val){
   const en=appLang==='en',raw=String(val||''),list=kolFabricParts(raw);
+  if(!list.length)return null;
   const allCards=list.every(part=>kolFabricCards.has(part.code));
   const lines=list.map(part=>{
     const card=kolFabricCards.get(part.code),summary=kolFabricSummary(card);
@@ -41350,6 +41362,10 @@ function cpFabricCellHtml(row){
   const raw=String(row?.[CP_FABRIC_PLM_KEY]??'').trim();
   if(!raw||!kolFabricApi())return `<td${raw?` title="${escapeHtml(raw)}"`:''}>${escapeHtml(raw)}</td>`;
   const cell=fabricCardCellParts(raw);
+  if(!cell){
+    const text=escapeHtml(kolFabricApi().groupedRawText(raw));
+    return `<td title="${text}">${text}</td>`;
+  }
   return `<td class="cpFabricTd ${cell.cls}" data-cp-fabric="1" title="${escapeHtml(cell.title)}">${cell.inner}</td>`;
 }
 /* CP / Orders "Artwork Detail" hücresi: satırdaki PLM özet metni değişmez
@@ -41397,7 +41413,7 @@ window.BLCellChips=Object.freeze({
       if(kolFabricParts(text).length){
         // Çekmecede çift tık kart penceresi açmaz: ipucu kart özetini, kartsızda tam PLM metnini taşır.
         const cell=fabricCardCellParts(text);
-        out={cls:cell.cls,title:/\bhasCard\b/.test(cell.cls)?cell.tip:text,inner:cell.inner};
+        out={cls:cell.cls,title:/\bhasCard\b/.test(cell.cls)?cell.tip:kolFabricApi().groupedRawText(text),inner:cell.inner};
       }
     }else{
       const api=window.BLCollectionArtworkDetail;
@@ -41797,7 +41813,7 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
   const api=kolFabricApi(),en=appLang==='en';
   if(!api)return;
   // Takım modelde açılacak kumaş: istenen kod, yoksa kartı eksik ilk kumaş, yoksa A.
-  const parts=api.parts(String(rawText??''));
+  const parts=kolFabricParts(rawText);
   // linkRowId: Koleksiyon'da düz metin kalmış hücre. Kod bulunamadıysa kullanıcı kodu girer.
   const freeText=!parts.length&&linkRowId!=null?norm(rawText):'';
   const part=parts.find(item=>item.code===wantedCode)||parts.find(item=>!kolFabricCards.has(item.code))||parts[0]||(freeText?{label:'',code:'',raw:freeText}:null);

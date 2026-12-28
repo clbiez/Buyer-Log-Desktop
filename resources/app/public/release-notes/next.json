@@ -12,6 +12,25 @@
   },
   "changes": [
     {
+      "id": "shared-set-fabric",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon, CP, Siparişler ve Sunum Stüdyosu",
+        "en": "Collection, CP, Orders and Presentation Studio"
+      },
+      "title": {
+        "tr": "Takımın ortak kumaşı A+B olarak görünür",
+        "en": "Matching set fabrics appear once under A+B"
+      },
+      "body": {
+        "tr": "A ve B aynı kumaşı kullanıyorsa tablolarda, alt detaylarda ve sunumlarda kumaş bilgisi bir kez gösterilir. Farklı kumaşlar ayrı kalır. Parçaları ayrı ayrı düzenleyebilir ve filtreleyebilirsiniz.",
+        "en": "When A and B use the same fabric, tables, detail reports and presentations show its details once. Different fabrics stay separate. You can still edit and filter each piece individually."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "capacity-collection-supplier",
       "type": "improvement",
       "module": {
