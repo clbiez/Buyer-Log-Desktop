@@ -47281,7 +47281,11 @@ function kolCapacityRequestRows(){
   // MB Listesi aktarımıyla aynı seçim kaynağı: Koleksiyon satırları + kolSelected.
   // Model-linked child values are projected to their effective values for export;
   // physical colour rows and their colour-specific fields stay one-to-one.
-  return kolRows.filter(row=>selectionHasId(kolSelected,row.id)).map(kolEffectiveProjection);
+  return kolRows.filter(row=>selectionHasId(kolSelected,row.id)).map(row=>{
+    const projected=kolEffectiveProjection(row);
+    projected.confirmedManufacturer=kolApprovedManufacturer(row);
+    return projected;
+  });
 }
 function cpCapacityRequestRows(){
   // CP tarafında seçim çözümü zaten tek yerde: önce filtre, sonra seçim.
