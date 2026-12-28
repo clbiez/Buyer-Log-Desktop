@@ -287,6 +287,10 @@
    manifest katmanında). PLM'e ait değerde textarea hücrede kalır
    (seçim/düzenleme/kopyalama aynı yol); dinlenme hâlinde kart katmanı onun
    üstünde görünür, düzenleme/odakta kartlar gizlenir ve metin görünür. */
+#kolTable tbody td.kolFabricPlain{position:relative}
+#kolTable tbody td.kolFabricPlain>span{position:absolute;inset:0;padding:2px 8px;pointer-events:none;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
+#kolTable tbody td.kolFabricPlain:not(.kolSpreadsheetEditing):not(:focus-within) .editCell{opacity:0}
+#kolTable tbody td.kolFabricPlain:is(.kolSpreadsheetEditing,:focus-within)>span{display:none}
 #kolTable tbody td.kolArtworkTd,#kolTable tbody td.kolArtworkManual{position:relative}
 #kolTable tbody td.kolArtworkTd:not(.kolSpreadsheetEditing):not(:focus-within) .editCell{opacity:0}
 #kolTable tbody td.kolArtworkTd.kolSpreadsheetEditing .kolArtworkCards,#kolTable tbody td.kolArtworkTd:focus-within .kolArtworkCards{display:none}

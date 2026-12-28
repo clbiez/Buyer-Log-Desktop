@@ -378,9 +378,64 @@
   function cardOf(cards, code) {
     return code && cards ? (typeof cards.get === 'function' ? cards.get(code) : cards[code]) || null : null;
   }
+  // Only the display owns these groups. Editing, PLM and per-piece filters use parts().
+  // Without a shared card, keep conflicting PLM descriptions visible.
+  function displayParts(raw, cards) {
+    return groupParts(parts(raw), cards);
+  }
+  function hasFabric(value) {
+    return Boolean(value && !/^(?:[-—]|Kumaş bilgisi yok|No fabric information)$/i.test(value)); // i18n-ignore — PLM placeholders
+  }
+  function groupParts(list, cards) {
+    if (list.length < 2) return list;
+    var groups = new Map();
+    for (var part of list) {
+      var key = cardOf(cards, part.code) ? part.code : part.raw;
+      if (!part.label || (!part.code && !hasFabric(key))) key = part;
+      var first = groups.get(key);
+      if (first) first.label += '+' + part.label;
+      else groups.set(key, part);
+    }
+    return Array.from(groups.values());
+  }
+  // Full PLM descriptions in detail reports, or previously saved table filter
+  // values ("A · 3859 · … / B · 3859 · …"). Preserve the exact description.
+  function groupedRawText(raw) {
+    if (typeof raw !== 'string' || !/^[A-Z]\s*[-–:·]/.test(raw.trimStart())) return raw;
+    var text = raw.trim(), list;
+    if (/^[A-Z] [-–:·] /.test(text)) {
+      // Set Style can supply uncoded lines. In summaries "70 D · 260 gsm"
+      // is a yarn and weight, not a D piece.
+      var separator = text[2] === '·' ? / \/ (?=[A-Z] · )/ : /\s+(?:\/\s+)?(?=[A-Z] [-–:] )/;
+      var pieces = text.split(separator);
+      if (pieces.length < 2 || new Set(pieces.map(piece => piece[0])).size !== pieces.length) return raw;
+      list = groupParts(pieces.map(piece => ({ label: piece[0], raw: clean(piece.slice(4)) })));
+    } else list = displayParts(raw);
+    if (!list.some(part => part.label.includes('+'))) return raw;
+    return list.map(part => part.label + ' · ' + part.raw).join(' / ');
+  }
+  // The BOM table retains one row per child style. Only contiguous fabric
+  // cells can span rows, so a later matching piece refers to its group label.
+  function componentFabricCells(items) {
+    var pieces = items.map((item, index) => ({ index, label: item.label || '', raw: clean(item.fabric) }));
+    var cells = pieces.map(part => ({ text: part.raw, span: 1 }));
+    for (var group of groupParts(pieces)) {
+      if (!group.label.includes('+')) continue;
+      var cell = cells[group.index];
+      cell.text = group.label + ' · ' + group.raw;
+      for (var i = group.index + 1; i < pieces.length; i++) {
+        if (pieces[i].raw !== group.raw) continue;
+        if (i === group.index + cell.span) {
+          cell.span++;
+          cells[i] = null;
+        } else cells[i].text = group.label;
+      }
+    }
+    return cells;
+  }
   function displayText(raw, cards, lang) {
-    var list = parts(raw);
-    if (!list.length) return clean(raw);
+    var list = displayParts(raw, cards);
+    if (!list.length) return clean(groupedRawText(raw));
     if (list.length === 1 && !list[0].label) return summaryFor(cardOf(cards, list[0].code), lang) || clean(raw);
     return list.map(function (part) {
       var summary = summaryFor(cardOf(cards, part.code), lang);
@@ -398,7 +453,7 @@
      - Kodsuz özet ya da PLM ayrıntısı: yalnız TEK bir kartın özetine/PLM
        metnine birebir uyuyorsa o karta bağlanır; tahmin yapılmaz.
      Tanınmayan metin değişmeden kalır. */
-  var DISPLAY_SEG_RX = /^\s*(?:([A-Z])\s*[-–:·]\s*)?(\d{3,12})\s*([·|:\-–]|\s)\s*(\S[\s\S]*)$/;
+  var DISPLAY_SEG_RX = /^\s*(?:([A-Z](?:\+[A-Z])*)\s*[-–:·]\s*)?(\d{3,12})\s*([·|:\-–]|\s)\s*(\S[\s\S]*)$/;
   function eachCard(cards, fn) {
     if (!cards) return;
     if (typeof cards.forEach === 'function' && typeof cards.get === 'function') cards.forEach(function (card) { fn(card); });
@@ -415,7 +470,8 @@
     var code = match[2], rest = clean(match[4]);
     // "150 gsm …" gibi boşlukla ayrılmış sayı yalnız kartı olan bir kodsa kumaş kodudur.
     if (!rest || (/\s/.test(match[3]) && !cardOf(cards, code))) return null;
-    return { label: match[1] || '', raw: rawForCode(code, rest, cards) };
+    var raw = match[3] === '-' && match[1] ? code + '-' + rest : rawForCode(code, rest, cards);
+    return { label: match[1] || '', raw: raw };
   }
   function matchKey(value) { return normalizeComposition(clean(value)).toLocaleLowerCase('tr-TR').replace(/[\s·,;]+/g, ' ').trim(); }
   function matchCard(text, cards) {
@@ -435,9 +491,22 @@
   function resolveInput(value, cards) {
     var original = String(value == null ? '' : value), text = original.replace(/\r/g, '').trim();
     if (!text || parts(text).length) return original;
-    var pieces = text.split(/\s+\/\s+|\n+/).map(clean).filter(Boolean);
-    var segments = pieces.map(function (piece) { return displaySegment(piece, cards); });
+    // A spaced slash may also belong to the yarn or composition.
+    var grouped = /(?:^| \/ )[A-Z](?:\+[A-Z])+ · /.test(text);
+    var separator = grouped ? / \/ (?=[A-Z](?:\+[A-Z])* · )|\n+/ : /\s+\/\s+|\n+/;
+    var pieces = text.split(separator).map(clean).filter(Boolean);
+    var segments = pieces.map(function (piece) {
+      var uncoded = grouped && /^([A-Z](?:\+[A-Z])*) · (.+)$/.exec(piece);
+      return displaySegment(piece, cards) || (uncoded ? { label: uncoded[1], raw: uncoded[2] } : null);
+    });
     if (segments.length && segments.every(Boolean)) {
+      // A+B is a clipboard label, never a stored piece. Restore A/B/C order for A+C / B.
+      if (segments.some(segment => segment.label.includes('+'))) {
+        var labels = segments.flatMap(segment => segment.label.split('+'));
+        if (labels.includes('') || new Set(labels).size !== labels.length) return original;
+        segments = segments.flatMap(segment => segment.label.split('+').map(label => ({ label, raw: segment.raw })));
+        segments.sort((a, b) => a.label.localeCompare(b.label, 'en'));
+      }
       if (segments.length === 1) return (segments[0].label ? segments[0].label + ' - ' : '') + segments[0].raw;
       // Tek satır: yapıştırma/yazma editörü (input) satır sonunu siler.
       return segments.map(function (segment, index) { return (segment.label || String.fromCharCode(65 + index)) + ' - ' + segment.raw; }).join(' / ');
@@ -519,6 +588,9 @@
     DETAIL_FIELDS: DETAIL_FIELDS,
     DETAIL_LABELS: DETAIL_LABELS,
     parts: parts,
+    displayParts: displayParts,
+    groupedRawText: groupedRawText,
+    componentFabricCells: componentFabricCells,
     codeOf: codeOf,
     normalizeCode: normalizeCode,
     ruleCard: ruleCard,

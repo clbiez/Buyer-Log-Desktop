@@ -3972,7 +3972,7 @@ td.pcvCell.pcvError{cursor:help;}
    yerleşim; görünüm ui-components.css manifest katmanında. */
 :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellLine{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden}
 :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellBody{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px;overflow:hidden}
-:is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellPart{flex:none;display:grid;place-items:center;width:16px;height:16px}
+:is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellPart{flex:none;display:grid;place-items:center;box-sizing:border-box;min-width:16px;padding-inline:3px;height:16px}
 :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip{flex:none;display:inline-flex;align-items:stretch}
 :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip b{padding:0 5px}
 :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip.isShrink{flex:0 1 auto;min-width:0}
