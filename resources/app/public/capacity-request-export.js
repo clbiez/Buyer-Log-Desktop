@@ -169,12 +169,25 @@
   }
   function garmentMultiplier(row,source){return isSetProduct(row,source)?2:1;}
 
-  /* Manufacturer + Sub Manufacturer birlesimi. Koleksiyon tarafinda alt
-     uretici baglamasi yoktur; o durumda uretici tek basina yazilir. */
-  function supplierName(manufacturer,subManufacturer){
-    const a=text(manufacturer),b=text(subManufacturer);
-    if(a&&b)return a+' / '+b;
+  function supplierName(first,second){
+    const a=text(first),b=text(second);
+    if(a&&b&&a!==b)return a+' / '+b;
     return a||b||'';
+  }
+
+  function rowSupplierName(row,moduleId,api){
+    const manufacturer=api.value(row,moduleId,'manufacturer');
+    if(moduleId!=='collection')return supplierName(manufacturer,api.value(row,moduleId,'subManufacturer'));
+
+    const licensor=text(api.value(row,moduleId,'licensor'));
+    let producer=text(manufacturer);
+    if(!producer&&row.pricing){
+      // kolEffectiveProjection model ve renge ait teklifleri onceden cozer.
+      const groups=root.BLCollectionModelGroups||(typeof require==='function'&&require('./collection-model-groups.js'));
+      if(!groups)throw new Error(root.document?.documentElement.lang==='en'?'Collection pricing is unavailable.':'Koleksiyon fiyatları okunamadı.');
+      producer=groups.bestPricing(row.pricing,groups.kolParseMoneyNum)?.name;
+    }
+    return supplierName(licensor.toUpperCase()==='DTR'?'':licensor,producer);
   }
 
   function rowIdentity(row,moduleId,index){
@@ -199,7 +212,7 @@
     const exFactoryDate=toDate(api.value(row,moduleId,'exFactory'));
     const retailStockDate=toDate(api.value(row,moduleId,'retailDate'));
     return {
-      supplierName:supplierName(api.value(row,moduleId,'manufacturer'),api.value(row,moduleId,'subManufacturer')),
+      supplierName:rowSupplierName(row,moduleId,api),
       season:text(api.value(row,moduleId,'season')),
       plmCode:text(api.value(row,moduleId,'plmId')),
       style:text(api.value(row,moduleId,'modelName')),

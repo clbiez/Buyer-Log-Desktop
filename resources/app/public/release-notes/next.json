@@ -1,14 +1,53 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Capacity Request Excel’de tedarikçi adları",
+    "en": "Supplier names in Capacity Request exports"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "CP’de aynı üretici adı bir kez yazılır. Koleksiyon’da lisansör ve üretici adları, onay ve teklif bilgilerine göre gösterilir.",
+    "en": "CP lists matching manufacturer names once. Collection shows the licensor and manufacturer based on approvals and quotes."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "capacity-collection-supplier",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon · Capacity Request Excel",
+        "en": "Collection · Capacity Request Excel"
+      },
+      "title": {
+        "tr": "Supplier Name sütununda lisansör ve üretici",
+        "en": "Licensor and manufacturer in Supplier Name"
+      },
+      "body": {
+        "tr": "Koleksiyon’dan oluşturulan Capacity Request dosyasında onaylı üretici, onay yoksa en düşük geçerli teklifi veren üretici yazılır. Licensor boşsa veya DTR ise yalnızca üretici görünür. Diğer lisansörlerin adı üreticiden önce yazılır.",
+        "en": "Capacity Request exports from Collection show the confirmed manufacturer or, if none is confirmed, the manufacturer with the lowest valid quote. A blank or DTR Licensor leaves only the manufacturer name. Other licensors appear before the manufacturer."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "capacity-supplier-name",
+      "type": "fix",
+      "module": {
+        "tr": "Capacity Request Excel",
+        "en": "Capacity Request Excel"
+      },
+      "title": {
+        "tr": "Aynı üretici adı yalnızca bir kez yazılır",
+        "en": "Matching manufacturer names appear only once"
+      },
+      "body": {
+        "tr": "Manufacturer ve Sub Manufacturer aynıysa Excel’deki Supplier Name sütununda yalnızca Manufacturer değeri görünür. Adlar farklıysa aralarında eğik çizgiyle birlikte yazılır.",
+        "en": "When Manufacturer and Sub Manufacturer match, the Supplier Name column in Excel shows only the Manufacturer value. Different names still appear together, separated by a slash."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

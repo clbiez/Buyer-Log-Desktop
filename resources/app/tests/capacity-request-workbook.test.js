@@ -155,6 +155,29 @@ test('Koleksiyon secimi de ayni workbook sozlesmesini uretir', async () => {
   }
 });
 
+test('Koleksiyon Supplier Name: DTR haric lisansor, sonra onayli veya en iyi teklifi veren uretici', async () => {
+  const pricing = { ACME: 9, INVALID: 'abc', ZERO: 0, BETA: '8,25' };
+  const rows = [
+    { licensor: '', confirmedManufacturer: 'ACME' },
+    { licensor: 'DTR', confirmedManufacturer: 'ACME' },
+    { licensor: 'NOVA', confirmedManufacturer: 'ACME' },
+    { licensor: '  dtr ' },
+    { licensor: 'NOVA' },
+    { licensor: '' },
+    { licensor: 'NOVA', pricing: {} },
+    { licensor: 'DTR', pricing: {} }
+  ].map((row, i) => ({ id: i + 1, quantity: 100, pricing, ...row }));
+  const { file, aoa } = await writeAndRead(rows, 'collection');
+  try {
+    const supplier = CR.HEADERS.indexOf('Supplier Name');
+    assert.deepStrictEqual(aoa.slice(1).map(row => row[supplier] ?? ''), [
+      'ACME', 'ACME', 'NOVA / ACME', 'BETA', 'NOVA / BETA', 'BETA', 'NOVA', ''
+    ]);
+  } finally {
+    fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
 test('sayfa duzeni: donmus baslik, autofilter ve sutun genislikleri', async () => {
   const result = CR.buildExport(CP_ROWS, 'cp', { today: TODAY });
   const wb = CR.buildWorkbook(result, ExcelJS, 'dd.mm.yyyy');

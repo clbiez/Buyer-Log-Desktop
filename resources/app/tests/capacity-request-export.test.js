@@ -96,6 +96,7 @@ test('Takim/Set tespiti yalniz klasman alanindan yapilir, model adindan degil', 
 });
 
 test('5-7 · Supplier Name birlesimi', () => {
+  assert.strictEqual(CR.buildExport([cpRow({ Licensor: 'NOVA', Manufacturer: 'ACME LTD.', 'Sub-Manufacturer': 'ACME LTD.' })], 'cp', { today: TODAY }).rows[0].supplierName, 'ACME LTD.');
   assert.strictEqual(CR.buildExport([cpRow({ Manufacturer: 'A', 'Sub-Manufacturer': 'B' })], 'cp', { today: TODAY }).rows[0].supplierName, 'A / B');
   assert.strictEqual(CR.buildExport([cpRow({ Manufacturer: 'A', 'Sub-Manufacturer': '' })], 'cp', { today: TODAY }).rows[0].supplierName, 'A');
   assert.strictEqual(CR.buildExport([cpRow({ Manufacturer: '', 'Sub-Manufacturer': 'B' })], 'cp', { today: TODAY }).rows[0].supplierName, 'B');
@@ -255,6 +256,23 @@ test('dosya adi standardi', () => {
 
 const appMain = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+
+test('Koleksiyon renk secimi ana onayi devralir, acik bos onayda en iyi teklifi kullanir', () => {
+  const groups = require('../public/collection-model-groups.js');
+  const parent = collectionRow({ id: 1, modelGroupRole: 'parent' });
+  const child = collectionRow({ id: 2, modelGroupRole: 'variant', confirmedManufacturer: '', pricing: { ACME: 9, BETA: 8 } });
+  const cleared = { ...child, id: 3, variantOverrides: { confirmedManufacturer: '' } };
+  const source = appMain.slice(appMain.indexOf('function kolCapacityRequestRows('), appMain.indexOf('function cpCapacityRequestRows('));
+  const rows = require('node:vm').runInNewContext(source + 'kolCapacityRequestRows()', {
+    kolRows: [parent, child, cleared], kolSelected: new Set([2, 3]),
+    selectionHasId: (selection, id) => selection.has(id),
+    kolEffectiveProjection: row => ({ ...row }),
+    kolApprovedManufacturer: row => groups.approvedManufacturer(row, parent)
+  });
+  const result = CR.buildExport(rows, 'collection', { today: TODAY });
+  assert.deepStrictEqual(result.rows.map(row => row.supplierName), ['ACME', 'BETA']);
+  assert.strictEqual(child.confirmedManufacturer, '');
+});
 
 test('20 · Tools menuleri komutu tasir ve mevcut Tools butonlari korunur', () => {
   assert.match(indexHtml, /id="kolCapacityRequestBtn"/);
