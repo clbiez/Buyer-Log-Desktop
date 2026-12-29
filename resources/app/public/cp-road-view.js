@@ -532,7 +532,7 @@ function statusText(m){
   if(m.status==='unrecorded')return L('Kayıt yok','No record');
   if(m.status==='pending')return L('Bekleniyor','Pending');
   if(m.status==='planned')return L('Planlı','Planned');
-  return R.statusLabel(m.id,m.status,lang())||m.status;
+  return R.statusLabel(m.id,m.processStatus||m.status,lang())||m.status;
 }
 // Sistem taşının karşılaştırma tarihi hedef değildir: Ex-F. için orijinal Ex-F., antrepo için Retail.
 function targetName(m){
@@ -545,6 +545,7 @@ function nodeTitle(m){
   const parts=[milestoneLabel(m.id,m,false),statusText(m)];
   if(m.date)parts.push(fmt(m.date));
   if(m.target&&m.target.date)parts.push(targetName(m)+' '+fmt(m.target.date)+(m.delta!=null&&m.delta!==0?` (${signed(m.delta)} ${dayUnit()})`:''));
+  if(m.source==='manual'&&m.status==='failed')parts.push(R.statusLabel(m.id,'failed',lang()));
   if(m.source==='plm')parts.push('PLM');
   if(m.source==='checklist')parts.push(L('Checklist','Checklist'));
   if(m.note)parts.push(m.note);
@@ -579,7 +580,7 @@ function resultOf(road){
   if(s.unconfirmed.length&&(s.failed.length||s.overdue.length))detail.push(L('Doğrulanmadı','Unconfirmed')+' · '+s.unconfirmed.map(label).join(', '));
   if(s.total)detail.push(L(`${s.done}/${s.total} tamam`,`${s.done}/${s.total} done`));
   if(s.exShift)detail.push(L(`Ex-F. revize ${signed(s.exShift)} ${dayUnit()}`,`Ex-F. revised ${signed(s.exShift)} ${dayUnit()}`));
-  if(s.late.length)detail.push(L(`${s.late.length} geç onay`,`${s.late.length} late`));
+  if(s.late.length)detail.push(L(`${s.late.length} geç bitiş`,`${s.late.length} late`));
   if(s.lostDays)detail.push(L(`kayıp zaman ${num(s.lostDays)} g`,`lost time ${num(s.lostDays)} d`));
   for(const w of s.warnings)detail.push(T(w));
   return {tone,key,main,note,detail:detail.join(' · ')};
@@ -663,7 +664,7 @@ function intervalHtml(m,axis,t,editable){
   if(left>right)return '';
   const x=axis.x,inside=day=>day>=axis.min&&day<=axis.max;
   const name=milestoneLabel(m.id,m,true);
-  const outcome=closed?statusText(m):start>t?L('Planlı','Planned'):L('Açık','Open');
+  const outcome=statusText(m);
   let finish=end===t?L('Bugün','Today'):'…';
   if(closed)finish=fmt(to);
   else if(target===end)finish=L('Hedef','Target')+' '+fmt(to);
@@ -733,7 +734,7 @@ function trackHtml(lane,axis,today){
     labels.push({pos:(x(a)+x(b))/2,id:period.id,at:from,title,text:lost?lostLabel(lane,period):L('Kapanış','Closure')+' '+fmt(period.from)+' – '+fmt(period.to),tone:lost?'late':'warn',rank:1});
   }
   for(const m of road.milestones){
-    if(m.interval){intervals.push(intervalHtml(m,axis,t,editable));continue;}
+    if(m.interval){intervals.push(m);continue;}
     const actual=R.ordinal(m.date),target=R.ordinal(m.target&&m.target.date),hollow=actual==null;
     const at=hollow?target:actual;
     if(!inside(at))continue;
@@ -746,8 +747,12 @@ function trackHtml(lane,axis,today){
     html+=`<span class="${cls}" role="button" tabindex="0" data-road-node="${m.id}" data-road-at="${at}" data-road-field="${hollow?'target':'date'}"${movable?' data-road-drag':''} style="left:${pct(x(at))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
     labels.push({pos:x(at),id:m.id,at,title,text:nodeLabel(m,hollow),tone:m.tone,rank:labelRank(m,hollow)});
   }
+  // Gerçek başlangıca göre sırala. Eşit günlerde katalog sırası korunur.
+  if(intervals.length>1)intervals.sort((a,b)=>a.interval.from.localeCompare(b.interval.from));
+  let rows='';
+  for(const m of intervals)rows+=intervalHtml(m,axis,t,editable);
   const name=laneInfo(lane.row).title;
-  return `<div class="cpRoadTimeline">${labelRows(phases,true)}<div class="cpFlowTrack cpRoadTrack${editable?' is-editable':''}" data-road-track role="group" aria-label="${esc(name+' — '+L('kilometre taşları','milestones'))}">${html}</div>${labelRows(labels)}${intervals.join('')}</div>`;
+  return `<div class="cpRoadTimeline">${labelRows(phases,true)}<div class="cpFlowTrack cpRoadTrack${editable?' is-editable':''}" data-road-track role="group" aria-label="${esc(name+' — '+L('kilometre taşları','milestones'))}">${html}</div>${labelRows(labels)}${rows}</div>`;
 }
 function laneInfo(row){
   const read=key=>clean(row&&row[key]);
@@ -847,9 +852,10 @@ function drawLegend(el){
     item('exf','is-node is-key is-key-exf',L('Ex-F. / Yükleme onayı','Ex-F. / Loading approval'))+
     item('mb','is-node is-key is-key-mb',L('MB','MB'))+
     item('retail','is-node is-key is-key-retail',L('Retail','Retail'))+
-    item('done','is-node is-node-done',L('Gerçekleşti','Done'))+
-    item('late','is-node is-node-late',L('Geç / fail','Late / failed'))+
-    item('warn','is-node is-node-warn',L('Yorum / açık','Comment / open'))+
+    item('start','is-node is-node-start',L('Başlangıç','Start'))+
+    item('warn','is-node is-node-warn',L('Devam Etmekte','In progress'))+
+    item('done','is-node is-node-done',L('Bitiş','End'))+
+    item('late','is-node is-node-late',L('Gecikme / sorun','Delay / issue'))+
     item('target','is-node is-target',L('Hedef','Target'))+
     item('elapsed','is-elapsed',L('Geçen süre','Elapsed time'))+
     item('next','is-next',L('Plan','Plan'))+
@@ -878,7 +884,9 @@ function matchesRoad(lane,axis,t){
     if(has(KEY_DATES[m.id]))return true;
     if(has('done')&&m.status==='done')return true;
     if(has('late')&&m.tone==='late')return true;
-    if(has('warn')&&(m.tone==='warn'||m.status==='open'))return true;
+    if(m.processStatus==='start'){
+      if(has('start'))return true;
+    }else if(has('warn')&&(m.tone==='warn'||m.status==='open'))return true;
     if(m.interval){
       if(has('elapsed')&&m.interval.elapsed>0)return true;
       if(has('next')&&m.interval.remaining>0)return true;
@@ -1106,7 +1114,7 @@ function stampText(entry){
 }
 function historyText(id,entry){
   const list=Array.isArray(entry&&entry.history)?entry.history:[];
-  return list.map(item=>[R.statusLabel(id,item.status,lang())||'',item.start?fmt(item.start)+' → '+(item.date?fmt(item.date):'…'):fmt(item.date),item.byName||''].filter(value=>value&&value!=='—').join(' · ')).filter(Boolean).join('\n');
+  return list.map(item=>[R.statusLabel(id,item.status||R.processStatus(item),lang())||'',item.start?fmt(item.start)+' → '+(item.date?fmt(item.date):'…'):fmt(item.date),item.byName||''].filter(value=>value&&value!=='—').join(' · ')).filter(Boolean).join('\n');
 }
 const PLM_STATES={approved:{tr:'Onaylı',en:'Approved'},open:{tr:'Açık',en:'Open'},rejected:{tr:'Reddedildi',en:'Rejected'},cancelled:{tr:'İptal',en:'Cancelled'}};
 // PLM numune kanıtı: manuel kayıt olsa da bilgi olarak gösterilir (manuel kayıt önceliklidir).
@@ -1183,9 +1191,10 @@ function editHtml(state){
   const dates=item.type==='period'?field('date',L('Başlangıç','Start'))+field('until',L('Bitiş','End')):field('start',L('Başlangıç','Start'))+field('date',L('Bitiş','End'))+field('target',L('Hedef (elle)','Target (manual)'));
   const process=item.lost?`<label class="cpRoadPopField"><span>${esc(L('Süreç','Process'))}</span><select data-f="process"${dis}>${processOptions(lane,d.process)}</select></label>`:'';
   const notePlaceholder=item.lost?L('Gerekçe (ör. numune geç geldi)','Reason (e.g. sample arrived late)'):L('Not / yorum','Note / comment');
-  const statuses=R.STATUSES[item.type]||[];
-  const chips=statuses.length?`<div class="cpRoadPopStatus" role="group" aria-label="${esc(L('Durum','Status'))}">${statuses.map(value=>`<button type="button" class="tbtn is-${value}" data-pop-status="${value}" aria-pressed="${d.status===value}"${dis}>${esc(R.statusLabel(state.id,value,lang()))}</button>`).join('')}</div>`:'';
+  const statuses=item.type==='period'?[]:R.PROCESS_STATUSES,selected=R.processStatus(d);
+  const chips=statuses.length?`<div class="cpRoadPopStatus" role="group" aria-label="${esc(L('Durum','Status'))}">${statuses.map(value=>`<button type="button" class="tbtn is-${value}" data-pop-status="${value}" aria-pressed="${selected===value}"${dis}>${esc(R.statusLabel(state.id,value,lang()))}</button>`).join('')}</div>`:'';
   const hints=[targetHint(m),evidenceText(item,lane)].filter(Boolean);
+  if(state.base?.status==='failed')hints.push(L('Kayıtlı sonuç','Saved outcome')+' · '+R.statusLabel(state.id,'failed',lang()));
   if(item.type!=='period')hints.push(L('Başlangıç paralel yolu açar. Hedefe tahmini, bitişe gerçekleşen tarihi girin.','Start adds a parallel timeline. Use Target for the estimate and End for the actual finish.'));
   const entry=state.base,history=historyText(state.id,entry);
   const meta=[stampText(entry),history?L(`${entry.history.length} önceki kayıt`,`${entry.history.length} earlier`):''].filter(Boolean).join(' · ');
@@ -1236,6 +1245,7 @@ function infoHtml(state){
   }
   else if(m){
     if(m.interval)lines.push(L('Başlangıç','Start')+' '+fmt(m.interval.from)+' · '+m.interval.elapsed+' '+dayUnit());
+    if(m.source==='manual'&&m.status==='failed')lines.push(R.statusLabel(m.id,'failed',lang()));
     lines.push([statusText(m),m.date?fmt(m.date):''].filter(Boolean).join(' · '));
     if(m.id==='retail')lines.push(L('Retail tarihi hedeftir. Antrepo girişi Retail’e aktarımı doğrulamaz.','Retail is a target date. Warehouse entry does not confirm transfer to Retail.'));
     if(m.id==='inStore')lines.push(L('MB, mağaza girişi için bütçelenen tarihtir.','MB is the budgeted date for store entry.'));
@@ -1339,8 +1349,20 @@ function showPop(state){
   el.className='cpRoadPop';el.dataset.noI18n='';el.setAttribute('role','dialog');
   state.el=el;pop=state;
   el.addEventListener('click',onPopClick);
-  el.addEventListener('input',event=>{if(event.target.closest?.('[data-f]')&&pop===state){state.dirty=true;}});
-  el.addEventListener('change',event=>{if(event.target.closest?.('[data-f]')&&pop===state)state.dirty=true;});
+  const onField=event=>{
+    if(pop!==state||!event.target.closest?.('[data-f]'))return;
+    state.dirty=true;
+    const input=event.target;
+    if(input.type!=='date'||R.BY_ID[state.id].type==='period')return;
+    const key=input.dataset.f;
+    if(key!=='date'&&key!=='start')return;
+    const d=state.draft;
+    d[key]=input.value;
+    if(key==='date'&&(!d.date||d.status==='open'))d.status=d.date?'done':'';
+    syncProcessButtons(state);
+  };
+  el.addEventListener('input',onField);
+  el.addEventListener('change',onField);
   el.addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();state.returnFocus=true;closePop(true);return;}
     if(event.key==='Enter'&&state.mode==='edit'&&event.target.matches?.('input')){
@@ -1413,6 +1435,10 @@ async function chooseAdd(id){
   const focus=item.custom?'[data-f="label"]':item.type==='period'?'input[type="date"][data-f="until"]':'[data-pop-status],[data-f="note"]';
   state.el.querySelector(focus)?.focus?.();
 }
+function syncProcessButtons(state){
+  const selected=R.processStatus(state.draft);
+  state.el.querySelectorAll('[data-pop-status]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.popStatus===selected)));
+}
 function onPopClick(event){
   const state=pop;if(!state)return;
   const target=event.target;
@@ -1430,15 +1456,23 @@ function onPopClick(event){
   }
   const chip=target.closest('[data-pop-status]');
   if(chip){
-    const value=chip.dataset.popStatus,on=state.draft.status!==value;
-    state.draft.status=on?value:'';state.dirty=true;
-    state.el.querySelectorAll('[data-pop-status]').forEach(button=>button.setAttribute('aria-pressed',String(button===chip&&on)));
-    // Onay/ret/geçti/kaldı seçilip tarih boşsa bugün önerilir (kullanıcı görür, değiştirebilir).
-    const date=state.el.querySelector('input[type="date"][data-f="date"]');
-    if(on&&date&&!date.value&&(value==='done'||value==='failed')){
-      date.value=todayIso();
-      try{if(typeof root.syncEnhancedDateDisplay==='function')root.syncEnhancedDateDisplay(date);}catch(_){}
+    captureDraft();
+    const value=chip.dataset.popStatus,d=state.draft;
+    const setDate=(key,iso)=>{
+      const input=state.el.querySelector('input[type="date"][data-f="'+key+'"]');
+      input.value=d[key]=iso;
+      root.syncEnhancedDateDisplay?.(input);
+    };
+    if(value==='done'){
+      if(!d.date)setDate('date',todayIso());
+      if(d.status!=='failed')d.status='done';
+    }else{
+      if(!d.start)setDate('start',todayIso());
+      if(d.date)setDate('date','');
+      d.status=value==='open'?'open':'';
     }
+    state.dirty=true;
+    syncProcessButtons(state);
   }
 }
 async function savePop(){
@@ -1460,7 +1494,7 @@ async function savePop(){
       // Kullanıcı güncel kaydı gördü: ikinci Kaydet bilinçli olarak onun üzerine yazar.
       const current=(cache.get(state.ref)||{})[state.id]||null;
       state.base=current;
-      const summary=current?[R.statusLabel(state.id,current.status,lang()),current.start&&fmt(current.start),fmt(current.date),current.target&&fmt(current.target),current.note,current.byName].filter(value=>value&&value!=='—').join(' · '):L('kayıt silindi','record removed');
+      const summary=current?[R.statusLabel(state.id,current.status||R.processStatus(current),lang()),current.start&&fmt(current.start),fmt(current.date),current.target&&fmt(current.target),current.note,current.byName].filter(value=>value&&value!=='—').join(' · '):L('kayıt silindi','record removed');
       state.message=L(`Siz düzenlerken başkası değiştirdi (${summary}). Kendi değerinizi yazmak için yeniden Kaydet’e basın.`,`Someone else changed this while you were editing (${summary}). Press Save again to write your value.`);
       state.tone='warn';
       schedule();return;

@@ -14408,6 +14408,8 @@ html[data-ui-system="manifest"] .cpRoadLegend .is-p-production i {background:var
 }
 html[data-ui-system="manifest"] .cpRoadLegend .is-p-post i {background:var(--ui-chart-4) !important
 }
+html[data-ui-system="manifest"] .cpRoadLegend .is-node-start i {background:var(--ui-accent) !important
+}
 html[data-ui-system="manifest"] .cpRoadLegend .is-node-done i {background:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .cpRoadLegend .is-node-late i {background:var(--ui-danger) !important
@@ -14546,7 +14548,7 @@ html[data-ui-system="manifest"] .cpRoadPopMsg {font-size:var(--ui-font-2xs) !imp
 }
 html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-done {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
 }
-html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-failed {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-start {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-open {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
 }

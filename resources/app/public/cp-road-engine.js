@@ -71,19 +71,32 @@
   ].map(item => Object.freeze({ ...item, editable: MANUAL_IDS.includes(item.id) })));
   const BY_ID = Object.freeze(Object.fromEntries(CATALOG.map(item => [item.id, item])));
 
-  /* Durumlar. Etiket taş tipine göre değişir (onay → Onaylandı, inspection → Geçti). */
+  /* Kayıt sözleşmesi değişmez. Eski ret ve başarısız kontrol sonuçlarını da koru. */
   const STATUSES = Object.freeze({
     approval: ['done', 'failed', 'open'],
     inspection: ['done', 'failed', 'open'],
     event: ['done', 'open'],
     period: [],
   });
+  const PROCESS_STATUSES = Object.freeze(['start', 'open', 'done']);
+  const PROCESS_LABELS = Object.freeze({
+    start: { tr: 'Başlangıç', en: 'Start' },
+    open: { tr: 'Devam Etmekte', en: 'In progress' },
+    done: { tr: 'Bitiş', en: 'End' },
+  });
   const STATUS_LABELS = Object.freeze({
-    approval: { done: { tr: 'Onaylandı', en: 'Approved' }, failed: { tr: 'Reddedildi', en: 'Rejected' }, open: { tr: 'Yorum / bekliyor', en: 'Comment / pending' } },
-    inspection: { done: { tr: 'Geçti', en: 'Passed' }, failed: { tr: 'Kaldı (fail)', en: 'Failed' }, open: { tr: 'Yorum / bekliyor', en: 'Comment / pending' } },
-    event: { done: { tr: 'Gerçekleşti', en: 'Done' }, open: { tr: 'Not / bekliyor', en: 'Note / pending' } },
+    approval: { ...PROCESS_LABELS, failed: { tr: 'Reddedildi', en: 'Rejected' } },
+    inspection: { ...PROCESS_LABELS, failed: { tr: 'Kaldı (fail)', en: 'Failed' } },
+    event: PROCESS_LABELS,
     period: {},
   });
+
+  // Başlangıç, yalnız başlangıç tarihiyle saklanır. Açık seçimi 'open' olarak ayrışır.
+  function processStatus(entry) {
+    if (entry.status === 'open') return 'open';
+    if (entry.date || entry.status === 'done' || entry.status === 'failed') return 'done';
+    return entry.start ? 'start' : '';
+  }
 
   /* T&A şablonu: taş → {anchor, offset}. Değerler EKİP KURALIDIR ve Moderatör
      yayımıyla dağılır; buradakiler yalnız ilk açılış örneğidir. */
@@ -168,8 +181,8 @@
     const process = item.lost ? text(raw.process, 24) : '';
     if (process && !(BY_ID[process] && BY_ID[process].type !== 'period')) err('MILESTONE_PROCESS_INVALID', 'Kayıp zamanın süreci geçersiz.', 'The process of the lost time is not valid.');
     if (status && !STATUSES[item.type].includes(status)) err('MILESTONE_STATUS_INVALID', 'Durum bu kilometre taşı için geçersiz.', 'Status is not valid for this milestone.');
-    if ((status === 'done' || status === 'failed') && !date) err('MILESTONE_DATE_REQUIRED', 'Onay, red, geçti ya da kaldı için tarih girin.', 'Enter a date for an approval, rejection, pass or fail.');
-    if (start && date && status === 'open') err('MILESTONE_OPEN_END', 'Bekleyen süreçte bitişi boş bırakın veya sonucu seçin.', 'Leave End blank for a pending process or select its outcome.');
+    if ((status === 'done' || status === 'failed') && !date) err('MILESTONE_DATE_REQUIRED', 'Bitiş tarihini girin.', 'Enter the end date.');
+    if (start && date && status === 'open') err('MILESTONE_OPEN_END', 'Devam eden süreçte bitiş tarihini boş bırakın.', 'Leave End blank for a process in progress.');
     if (item.type === 'period' && item.lost) {
       if (!(date && until) && (date || until || process || note)) err('MILESTONE_PERIOD_INCOMPLETE', 'Kayıp zaman için başlangıç ve bitiş girin.', 'Enter a start and an end for the lost time.');
       if (date && until && until < date) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
@@ -469,6 +482,7 @@
     if (entry && (entry.start || entry.date || entry.status || entry.note)) {
       const status = entry.status || (entry.date ? 'done' : 'open');
       const date = entry.date || '';
+      base.processStatus = processStatus(entry);
       if (entry.start) base.interval = processInterval(entry.start, date, target, today);
       return finish({ ...base, source: 'manual', date, status, note: entry.note || '', byName: entry.byName || '', at: entry.at || '', history: entry.history || [] }, today);
     }
@@ -585,7 +599,7 @@
   return Object.freeze({
     MANUAL_IDS, CUSTOM_IDS, LOST_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
     isoDate, ordinal, fromOrdinal, addDays, diffDays,
-    statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
+    PROCESS_STATUSES, processStatus, statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
     validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, stageReached, buildRoad, offBands, measureDays,
   });
 });
