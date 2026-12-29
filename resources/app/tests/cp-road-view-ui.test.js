@@ -21,7 +21,7 @@ test('Road view is a lazy third CP view next to Table and Report, with TR/EN lab
   assert.doesNotMatch(html, /<link[^>]+cp-road\.css/);
   assert.equal((html.match(/<template data-bl-style="cp-road\.css"/g) || []).length, 1);
   // Saf motor görünümden ÖNCE gelir; stil yalnız özellikle yüklenir.
-  assert.match(perf, /cpRoad:\['cp-road-engine\.js\?rev=2','cp-road-view\.js\?rev=2'\]/);
+  assert.match(perf, /cpRoad:\['cp-road-engine\.js\?rev=3','cp-road-view\.js\?rev=3'\]/);
   assert.match(perf, /cpRoad:\['cp-road\.css'\]/);
 });
 
@@ -363,6 +363,7 @@ test('legend filters match individual road features, including parallel work, pe
   assert.deepEqual(keys({originalExFactory:past}), ['original']);
   assert.deepEqual(keys({loading:past}), ['exf','warn','target']);
   assert.deepEqual(keys({}, {inspection:{date:past,status:'failed'}}), ['late']);
+  assert.deepEqual(keys({}, {custom1:{label:'Demo',start:past}}), ['start','elapsed']);
   assert.deepEqual(keys({}, {artwork:{start:past,status:'open',target:future}}), ['warn','target','elapsed','next']);
   assert.deepEqual(keys({}, {ld:{date:today,status:'done',target:past}}), ['done','late']);
   assert.deepEqual(keys({}, {closure:{date:past,until:today},lost1:{date:past,until:today,note:'Demo'}}), ['closure','lost']);
@@ -373,4 +374,44 @@ test('legend filters match individual road features, including parallel work, pe
     assert.deepEqual(keys({opd:past}), ['done',level]);
     bands.pop();
   }
+});
+
+function processView(lang) {
+  const R = require('../public/cp-road-engine');
+  const win = {BLCpRoad:R, document:{documentElement:{lang}, addEventListener(){}}, addEventListener(){}};
+  new Function('window', view.replace('return Object.freeze({register,', 'return Object.freeze({trackHtml,editHtml,register,'))(win);
+  const api = win.BLCreateRoadView('cp');
+  const today = '2026-12-10', min = R.ordinal('2026-08-01');
+  const axis = {min, max:min+160, ticks:[], x:n=>(n-min)*100/160};
+  const lane = {row:{}, facts:{}, scope:{}, road:R.buildRoad({today, template:{items:{}}, entries:{
+    pps:{start:'2026-11-13',status:'open'}, fabric:{start:'2026-09-14',date:'2026-11-15',status:'done'},
+    custom1:{label:'AOP CAD',start:'2026-08-24'}, inspection:{start:'2026-11-13',date:today,status:'failed'}
+  }})};
+  return {lane, track:()=>api.trackHtml(lane,axis,today), edit:(id,draft)=>api.editHtml({id,lane,draft,base:draft})};
+}
+
+test('Road process labels are shared by approvals, inspections and Other events in both languages', () => {
+  for (const [lang, labels] of [['tr',['Başlangıç','Devam Etmekte','Bitiş']],['en',['Start','In progress','End']]]) {
+    const {edit,track} = processView(lang);
+    for (const id of ['fabric','inspection','custom1','production','dummyPo']) {
+      for (const [i,draft] of [{start:'2026-08-24'},{start:'2026-08-24',status:'open'},{date:'2026-12-01'}].entries()) {
+        const chips = [...edit(id,draft).matchAll(/data-pop-status="\w+" aria-pressed="(\w+)"[^>]*>([^<]+)/g)];
+        assert.deepEqual(chips.map(c=>c[2]),labels,id);
+        assert.equal(chips.find(c=>c[1]==='true')?.[2],labels[i]);
+      }
+    }
+    assert.doesNotMatch(edit('closure',{}),/data-pop-status/);
+    const text = [...track().matchAll(/data-road-process="(\w+)".*?aria-label="([^"]*)"/g)];
+    for (const [,id,label] of text) assert.ok(label.includes(' · '+labels[{custom1:0,pps:1,fabric:2,inspection:2}[id]]+' · '),label);
+  }
+});
+
+test('Road stacks parallel rows by actual start, keeps catalog ties and reorders after an edit', () => {
+  const {lane,track} = processView('tr');
+  const rows = ()=>[...track().matchAll(/data-road-process="(\w+)"/g)].map(m=>m[1]);
+  assert.deepEqual(rows(),['custom1','fabric','pps','inspection']);
+  assert.deepEqual(lane.road.milestones.map(m=>m.id),['fabric','pps','inspection','custom1']);
+  lane.road.milestones.find(m=>m.id==='custom1').interval.from='2026-12-01';
+  assert.deepEqual(rows(),['fabric','pps','inspection','custom1']);
+  assert.deepEqual(lane.road.summary.failed,['inspection']);
 });

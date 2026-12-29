@@ -172,20 +172,26 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.keyboard.press('Space');
   await page.waitForFunction(n=>document.querySelectorAll('.cpRoadLane').length===n,view.lanes);
 
-  // 1) "+ Taş ekle" → kutuda çipler → Final inspection → Kaldı (tarih bugün önerilir) + not → Enter.
+  // 1) "+ Taş ekle" → kutuda çipler → Final inspection → Bitiş (tarih bugün önerilir) + not → Enter.
   await page.locator(`${laneSel(ref)} [data-road-add]`).click();
   await page.waitForSelector(`${popSel} [data-pop-add="inspection"]`);
   const addHead=await page.locator(`${popSel} .cpRoadPopHead b`).textContent();
   assert.match(addHead,/Taş ekle · \d{2}\.\d{2}\.\d{2}/);
   await page.click(`${popSel} [data-pop-add="inspection"]`);
-  await page.waitForSelector(`${popSel} [data-pop-status="failed"]`);
-  await page.click(`${popSel} [data-pop-status="failed"]`);
-  assert.equal(await page.getAttribute(`${popSel} [data-pop-status="failed"]`,'aria-pressed'),'true');
+  await page.waitForSelector(`${popSel} [data-pop-status="done"]`);
+  assert.deepEqual(await page.locator(popSel+' [data-pop-status]').allTextContents(),['Başlangıç','Devam Etmekte','Bitiş']);
+  await page.click(`${popSel} [data-pop-status="done"]`);
+  assert.equal(await page.getAttribute(`${popSel} [data-pop-status="done"]`,'aria-pressed'),'true');
   assert.match(await popDate('date').inputValue(),/^\d{4}-\d{2}-\d{2}$/,'tarih önerilir');
   await page.fill(`${popSel} input[data-f="note"]`,'AQL 2.5 — ölçü');
   await page.press(`${popSel} input[data-f="note"]`,'Enter');
   await closed();
   let saved=await read();
+  assert.equal(saved.inspection.status,'done');
+  // Önceki istemciden gelen başarısız sonuç da uyarısını ve geçmişini korur.
+  await okJson('/api/cp-road/milestones',{items:[{...identity,changes:{inspection:{base:saved.inspection,next:{date:saved.inspection.date,status:'failed',note:saved.inspection.note}}}}]});
+  await page.evaluate(()=>BLCpRoadView.invalidate());
+  saved=await read();
   assert.equal(saved.inspection.status,'failed');assert.equal(saved.inspection.note,'AQL 2.5 — ölçü');assert.ok(saved.inspection.byName?.length>0);
   await page.waitForFunction(sel=>document.querySelector(sel+' [data-road-node="inspection"].is-late'),laneSel(ref));
   await page.waitForFunction(sel=>document.querySelector(sel+' .cpRoadResult small.is-late')&&document.querySelector(sel).classList.contains('is-late'),laneSel(ref));
@@ -689,6 +695,29 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.locator('[data-range-first]').uncheck();
   assert.match(await rangeSummary.innerText(),/Toplam 15 gün/);
   await page.keyboard.press('Escape');
+  // Diğer olayın tarihini PPS öncesine al. Kayıttan sonra satır ve düğmeler aynı durumu göstermeli.
+  await processLane.locator('[data-road-add]').click();
+  await page.click(popSel+' [data-pop-add="custom1"]');
+  const pressed=()=>page.locator(popSel+' [data-pop-status][aria-pressed="true"]').innerText();
+  assert.equal(await pressed(),'Başlangıç');
+  await page.fill(popSel+' [data-f="label"]','AOP CAD');
+  await fillDay('start',await page.evaluate(start=>BLCpRoad.addDays(start,-2),days.start));
+  await page.click(popSel+' [data-pop-status="open"]');
+  await saveInterval();
+  const custom=processLane.locator('[data-road-process="custom1"]');
+  assert.match(await custom.innerText(),/AOP CAD .*Devam Etmekte/);
+  assert.ok((await custom.boundingBox()).y<(await ppsTrack.boundingBox()).y);
+  await custom.locator('[data-road-node]').press('Enter');
+  assert.equal(await pressed(),'Devam Etmekte');
+  await fillDay('date',days.end);
+  assert.equal(await pressed(),'Bitiş');
+  await page.click(popSel+' [data-pop-status="start"]');
+  assert.equal(await popDate('date').inputValue(),'');
+  await fillDay('start',days.end);
+  await saveInterval();
+  await custom.locator('[data-road-node][aria-label*="Başlangıç"]').waitFor();
+  assert.ok((await custom.boundingBox()).y>(await ppsTrack.boundingBox()).y);
+  assert.equal((await read()).custom1.start,days.end);
   // Başlangıç tutamacı yalnız kendi tarihini değiştirir. Esc çizgiyi ve veriyi korur.
   const handle=ppsTrack.locator('[data-road-field="start"]');
   await handle.evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -714,7 +743,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await fillDay('date',days.end);
   await saveInterval();
   await ppsTrack.locator('[data-road-field="date"]').waitFor();
-  assert.match(await ppsTrack.innerText(),/Onaylandı · 7 g/);
+  assert.match(await ppsTrack.innerText(),/Bitiş · 7 g/);
   assert.equal(await ppsTrack.locator('.cpRoadPart.is-next').count(),0);
   assert.deepEqual(await checkElapsed(),beforePps);
   await ppsTrack.locator('[data-road-node]').press('Enter');
