@@ -90,7 +90,7 @@ test('istemci sözleşmesi: sütunlar varsayılan gizli, Ex→Retail ikinci sat�
   assert.match(app, /const shift=cpStageShiftHtml\(r\);/);
   assert.match(app, /'Stage ETA':'Aşama ETA',\n  'Current Stage':'Koşan Aşama',/);
   assert.match(app, /'Stage ETA':'Stage ETA',\n  'Current Stage':'Current Stage',/);
-  assert.match(app, /const spec=segment\.stage&&segment\.stage\.eta\?cpFlowStageSpec\(segment,today\):done\?cpFlowRealizedSpec\(done\):cpFlowPlainSpec\(row,segment,today\);/);
+  assert.match(app, /const spec=segment\.stage\?\.eta\?cpFlowStageSpec\(segment,today\)\s*:done\|\|segment\.arrivedDates\?cpFlowRealizedSpec\(done,!!segment\.arrivedDates\):cpFlowPlainSpec\(row,segment,today\);/);
   // Excel/pano metni: Ex→Retail sayısı değişmez (ikinci satır yalnız HTML).
   assert.match(app, /if\(c\.type==='num'\)\{ if\(c\.k==='Ex→Retail' && cf\) return cf\.exr==null\?'':String\(cf\.exr\);/);
   // 'checklist' (2026-12-16): kişisel sipariş checklist'leri de istemcide hesaplanır.

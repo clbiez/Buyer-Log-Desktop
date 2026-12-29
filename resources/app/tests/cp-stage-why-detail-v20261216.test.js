@@ -391,3 +391,53 @@ test('eksik veya aynı gün tarihlerinde çizgi uydurma adım üretmez ve gerçe
   assert.match(same.nodes.find(n=>n.d===today-4).title,/Shipment Approval Date .* · Handover/);
   assert.ok(same.segments.every(s=>s.b>s.a));
 });
+
+test('depodaki parsiyellerde aşama tarihleri model olmadan da görünür, plan ve fiili giriş korunur', () => {
+  const ov = { ...require('../server/db').defaultOverrides(), transitRules: RULE };
+  const map = parse.parseAntrepoRows([
+    ias({ 'İthalat Dosya No': 'W1', 'Supplier Portal Statü': 'Depoda', 'Yükleme Talep Tarih': iso(-42),
+      'HANDOVER Tarihi': iso(-40), 'Cut Off Tarihi': iso(-39), 'Fiili Yükleme Tarih': iso(-36), 'ETA Tarih': iso(-6),
+      'Özet Beyan Onay Tarih': iso(-5), 'Ambar Onay Tarih': iso(-5), 'Transit Beyanname Tarih': iso(-4),
+      'Antrepo Giriş Tarihi': iso(-3), 'Tahmini Antrepo Giriş Tarihi': iso(-1) }),
+    ias({ 'İthalat Dosya No': 'W2', 'Supplier Portal Statü': 'Depoda', 'HANDOVER Tarihi': iso(-20),
+      'Fiili Yükleme Tarih': iso(-18), 'Tahmini Antrepo Giriş Tarihi': iso(-2) }),
+  ], ov);
+  for (const [build, lang] of [[parse.buildCPRowsFromASAS, 'tr'], [parse.buildOrdersRowsFromASAS, 'en']]) {
+    const row = JSON.parse(JSON.stringify(build([order()], map, ov)[0]));
+    const c = loadClient(lang), today = c.dateOrdinal(iso(0)), fmt = n => c.cpFlowFmt(today + n);
+    const [a, b] = partials(row);
+    assert.ok(!a.stage && !b.stage);
+    const lane = s => c.cpFlowLaneHtml(row, s, [a,b], c.cpFlowAxis(row,[a,b],today), today, null);
+    const html = lane(a), flat = text(html), other = text(lane(b));
+    const labels = lang === 'en'
+      ? ['Cut-off', 'Actual Loading', 'ETA', 'Summary Declaration', 'Warehouse Approval', 'Transit Declaration', 'Antrepo Entry']
+      : ['Cut Off', 'Fiili Yükleme', 'ETA', 'Özet Beyan', 'Ambar Onay', 'Transit Beyanname', 'Antrepo Giriş'];
+    const dates = [-39,-36,-6,-5,-5,-4,-3].map((d,i) => labels[i] + ' ' + fmt(d));
+    assert.ok(flat.includes(dates.join(' → ')), flat);
+    assert.equal((html.match(/class="cpFlowNode is-done"/g)||[]).length, 8);
+    assert.ok(flat.includes('plan ' + fmt(-12)));
+    assert.ok(flat.includes(lang === 'en' ? '✓ 37 d · 9 d late' : '✓ 37 g · 9 g geç'));
+    assert.ok(other.includes(labels[1] + ' ' + fmt(-18)));
+    assert.ok(other.includes(lang === 'en' ? 'Warehouse date (IAS)' : 'Antrepo tarihi (IAS)'));
+    assert.ok(!other.includes(labels[0]) && !other.includes(labels[6]));
+    assert.doesNotMatch(html, /is-run|is-next|cpFlowWhyBtn/);
+  }
+});
+
+test('Handover eksikse giriş ve ara aşamalar okunur, süre veya tahmin üretilmez', () => {
+  const ov = { ...require('../server/db').defaultOverrides(), transitAnalysis:model(), transitRules:[{...RULE[0],basis:'actualLoading'}] };
+  const map = parse.parseAntrepoRows([ias({
+    'Supplier Portal Statü':'Retaile Aktarım Bekleniyor', 'Fiili Yükleme Tarih':iso(-23),
+    'ETA Tarih':iso(-7), 'Tema Depo Giriş Tarih':iso(-1),
+  })],ov);
+  const row = JSON.parse(JSON.stringify(parse.buildCPRowsFromASAS([order()],map,ov)[0]));
+  const [s] = partials(row), c = loadClient('en'), today = c.dateOrdinal(iso(0));
+  assert.equal(s.basisDates.actualLoading,iso(-23));
+  assert.equal(s.stage,undefined);
+  const axis = c.cpFlowAxis(row,[s],today);
+  assert.ok(axis.min < today-23);
+  const flat = text(c.cpFlowLaneHtml(row,s,[s],axis,today,null));
+  assert.ok(flat.includes('Actual Loading '+c.cpFlowFmt(today-23)+' → ETA '+c.cpFlowFmt(today-7)));
+  assert.ok(flat.endsWith('Antrepo entry '+c.cpFlowFmt(today-1)),flat);
+  assert.doesNotMatch(flat,/Handover|Stage forecast|✓/);
+});

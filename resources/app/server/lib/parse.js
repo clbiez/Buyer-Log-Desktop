@@ -2263,7 +2263,12 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
   const source = Array.isArray(segments) ? segments : [];
   return source.map(segment => {
     const ias = segment && segment._iasRow ? segment._iasRow : null;
-    const basisDates = ias && needBasis ? iasBasisDates(ias) : null;
+    // Depoya ulaşınca tahmin sona erer, IAS aşama tarihleri kalır. Giriş, talep
+    // ve kural bazını aynı taramadan al, yalnız dolu ara tarihleri ayrıca taşı.
+    const arrived = ias && ['DEPODA', 'RETAILE AKTARIM BEKLENIYOR'].includes(antrepoStatusKey(segment._status));
+    const ms = arrived ? iasStageMilestones(ias) : null;
+    const basisDates = ias && needBasis ? iasBasisDates(ias, ms) : null;
+    const arrivedDates = ms ? stageLaneMilestones(ms, ARRIVED_INTERMEDIATE_MILESTONES) : null;
     return {
       // 'manual' bakiye parsiyel gibi davranır ama kimliği IAS parsiyelinin 'partial-0' kimliğiyle çakışmamalıdır.
       id: `${segment && segment._segmentKind === 'production' ? 'production' : (segment && segment._segmentKind === 'shortage' ? 'shortage' : (segment && segment._segmentKind === 'manual' ? 'manual' : 'partial'))}-${Number(segment && segment._segmentIndex) || 0}`,
@@ -2284,12 +2289,12 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
       arrival: toDateOnly(segment && segment._arr) || null,
       // Depodaki IAS parsiyelinin GERÇEKLEŞEN giriş tarihi (varsa); gerçekleşen
       // Handover → Antrepo süresi bununla, yoksa IAS antrepo tarihiyle hesaplanır.
-      entry: ias && ['DEPODA', 'RETAILE AKTARIM BEKLENIYOR'].includes(antrepoStatusKey(segment && segment._status))
-        ? (cpActualEntry(ias) || null) : null,
+      entry: ms?.warehouseEntry || null,
+      ...(arrivedDates && Object.keys(arrivedDates).length ? { arrivedDates } : {}),
       // Kural bazı tarihleri (yalnız Handover dışı bazlı kural varsa okunur).
       basisDates,
       // Şeridin başlangıcı kural bazından ve aşama tahmininin varlığından bağımsızdır.
-      loadingRequest: basisDates ? basisDates.loadingRequest : (ias && iasMilestoneIso(ias, 'loadingRequest')) || null,
+      loadingRequest: basisDates ? basisDates.loadingRequest : (ms ? ms.loadingRequest : ias && iasMilestoneIso(ias, 'loadingRequest')) || null,
       arrivalPort: antrepoIasText(ias, 'arrivalPort'),
       // Backlog 'YÜKLEME TİPİ' ile aynı kural: IAS ham yazımı (GEMI/UCAK) filtrede ayrı değer olmaz.
       delType: normalizeTransitDelType(segment && segment._delType) || norm(segment && segment._delType),
@@ -4017,9 +4022,9 @@ function buildBacklogTemplateRows(asasOrders, antrepoMap, overrides, filterOrOco
    taşları canlı analizle AYNI alan eşlemesinden okunur (döngüsel bağımlılık
    olmasın diye transit-analysis-source tembel yüklenir). */
 let _transitAnalysisSource = null;
-function cpActualEntry(ias) {
+function iasStageMilestones(ias) {
   if (!_transitAnalysisSource) _transitAnalysisSource = require('./transit-analysis-source');
-  return _transitAnalysisSource.actualEntryIso(ias);
+  return _transitAnalysisSource.milestonesFromEntry(ias);
 }
 function iasMilestoneIso(ias, field) {
   if (!_transitAnalysisSource) _transitAnalysisSource = require('./transit-analysis-source');
@@ -4045,7 +4050,8 @@ function iasBasisMilestones(ias, handover) {
     return cache[m];
   };
 }
-function iasBasisDates(ias) {
+function iasBasisDates(ias, ms) {
+  if (ms) return { loadingRequest: ms.loadingRequest || null, actualLoading: ms.actualLoading || null };
   return ias ? { loadingRequest: iasMilestoneIso(ias, 'loadingRequest') || null, actualLoading: iasMilestoneIso(ias, 'actualLoading') || null } : null;
 }
 /* IAS durumunun kanıtladığı son geçilmiş kilometre taşı: "Yol Operasyonları"
@@ -4070,8 +4076,7 @@ function backlogStageProjection(ias, order, model, todayIso, status) {
    bunları çizer; Backlog satırına yalnız sıkıştırılmış projeksiyon gider). */
 function projectIasStage(ias, order, model, todayIso, status) {
   if (!ias || !model || !Array.isArray(model.groups)) return null;
-  if (!_transitAnalysisSource) _transitAnalysisSource = require('./transit-analysis-source');
-  const milestones = _transitAnalysisSource.milestonesFromEntry(ias);
+  const milestones = iasStageMilestones(ias);
   if (!milestones) return null;
   const statusKey = antrepoStatusKey(status);
   const projection = BLTransitStageModel.project(milestones, {
@@ -4086,9 +4091,10 @@ function projectIasStage(ias, order, model, todayIso, status) {
 /* Şerit için tarihli kilometre taşları: Handover ve sonrası, yalnız dolu olanlar
    (gelecekteki tarih tarifedir; kural bazı why.basisDate'te). */
 const STAGE_LANE_MILESTONES = BLTransitStageModel.MILESTONES.slice(BLTransitStageModel.MILESTONES.indexOf('handover'));
-function stageLaneMilestones(milestones) {
+const ARRIVED_INTERMEDIATE_MILESTONES = STAGE_LANE_MILESTONES.slice(1, -1);
+function stageLaneMilestones(milestones, keys = STAGE_LANE_MILESTONES) {
   const out = {};
-  for (const m of STAGE_LANE_MILESTONES) if (milestones[m]) out[m] = milestones[m];
+  for (const m of keys) if (milestones[m]) out[m] = milestones[m];
   return out;
 }
 function localIsoDate(d) {
