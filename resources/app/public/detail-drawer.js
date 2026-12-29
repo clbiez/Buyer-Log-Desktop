@@ -400,6 +400,7 @@ function valueOf(col,row){
   }catch(_){return '';}
 }
 function excelValueOf(col,row){
+  if(col.dateAsText)return valueOf(col,row);
   const raw=rawValueOf(col,row);
   if(!hasValue(raw))return '';
   if(typeof raw==='string'&&root.BLFabricCards?.groupedRawText&&cardKindOf(col)==='fabric'){
@@ -416,6 +417,7 @@ function excelValueOf(col,row){
   return typeof raw==='object'&&!(raw instanceof Date)?JSON.stringify(raw):raw;
 }
 function excelFormatOf(col,row){
+  if(col.dateAsText)return '@';
   const raw=rawValueOf(col,row),schema=columnSchema(col,active&&active.rows||[row]);
   const format=schema&&typeof schema.excelNumberFormat==='function'?schema.excelNumberFormat(raw,{row}):'';
   if(format)return format;

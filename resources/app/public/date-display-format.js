@@ -7,9 +7,8 @@
  * Kurallar:
  *  - Yalnız GÖRÜNÜM değişir. Kayıttaki tarih, sıralama, filtre, düzenleme ve
  *    senkron değerleri olduğu gibi kalır.
- *  - Hafta ISO 8601 / GLB haftasıdır (Pazartesi başlar, yıl = ISO hafta yılı):
- *    01.01.2027 → "53. Week of 2026". LCW Merch Calendar'a bağlı değildir;
- *    aynı tarih her makinede aynı sonucu verir.
+ *  - Global Calendar gerçek ay ve ISO 8601 hafta yılını, LCW Merch Calendar
+ *    filtrelerle aynı iş dönemini kullanır. Eşleşmeyen gün tam tarih kalır.
  *  - Seçim kullanıcıya özeldir (BLStorage, hesapla eşitlenir) ve tablo + sütun
  *    anahtarıyla tutulur.
  *  - Dışa aktarım/kopyalama aynı biçimlendiriciyi kullanır: ekranda ne
@@ -21,13 +20,16 @@
   if(root)root.BLDateDisplayFormat=api;
 }(typeof globalThis!=='undefined'?globalThis:this,function(root){
   'use strict';
-  const MODES=Object.freeze(['date','month','week']);
+  // Eski kayıtlar (month/week) Global olarak kalır. Takvim ve dönem tek seçimdir.
+  const MODES=Object.freeze(['date','month','week','lcw-month','lcw-week']);
+  function isMerchMode(mode){return mode==='lcw-month'||mode==='lcw-week';}
+  function granularity(mode){return isMerchMode(mode)?mode.slice(4):normalizeMode(mode);}
   const DEFAULT_MODE='date';
   // Hesapla eşitlenen kişisel sütun düzeni öneki (bkz. user-storage.js SYNCED).
   const STORAGE_KEY='lcw.table.columnState.dateFormats.v1';
   const TABLE_KEYS=Object.freeze(['cp','orders','koleksiyon']);
-  const MONTHS_TR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık']; // i18n-ignore — ay adı verisi
-  const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const MONTHS_TR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'].map(name=>name.toLocaleUpperCase('tr-TR')); // i18n-ignore — ay adı verisi
+  const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'].map(name=>name.toUpperCase());
   const pad2=value=>String(value).padStart(2,'0');
 
   function normalizeMode(mode){ return MODES.includes(mode)?mode:DEFAULT_MODE; }
@@ -67,13 +69,15 @@
     const date=toDate(value);
     if(!date)return String(value).trim();
     const l=langOf(lang);
-    switch(normalizeMode(mode)){
+    const merch=isMerchMode(mode);
+    const period=merch?root.BLDateDimension?.mappedMerchPeriod?.(date):null;
+    switch(merch&&!period?DEFAULT_MODE:granularity(mode)){
       case 'month':{
-        const name=(l==='en'?MONTHS_EN:MONTHS_TR)[date.getMonth()];
-        return `${name.toLocaleUpperCase(l==='en'?'en-US':'tr-TR')} ${date.getFullYear()}`;
+        const name=(l==='en'?MONTHS_EN:MONTHS_TR)[period?period.month-1:date.getMonth()];
+        return `${name} ${period?period.periodYear:date.getFullYear()}`;
       }
       case 'week':{
-        const w=isoWeek(date);
+        const w=period?{week:period.week,year:period.weekYear}:isoWeek(date);
         return l==='en'?`${w.week}. Week of ${w.year}`:`${w.week}. Hafta, ${w.year}`;
       }
       default:
@@ -82,16 +86,29 @@
   }
   function modeLabel(mode,lang){
     const en=langOf(lang)==='en';
-    switch(normalizeMode(mode)){
+    switch(granularity(mode)){
       case 'month':return en?'Month · MARCH 2027':'Ay · MART 2027';
       case 'week':return en?'Week · 22. Week of 2027':'Hafta · 22. Hafta, 2027';
       default:return en?'Date · DD.MM.YY':'Tarih · GG.AA.YY';
     }
   }
+  // Bir tıklamayla hem dönemi hem takvimi seç. Ekran okuyucu başlığı da duysun.
+  function menuItems(current,lang){
+    const choice=(mode,calendar)=>{
+      const label=modeLabel(mode,lang);
+      return {mode,label,checked:current===mode,ariaLabel:calendar?calendar+' · '+label:label};
+    };
+    const lcw='LCW Merch Calendar',globalCalendar='Global Calendar';
+    return [
+      choice('date'),
+      {heading:lcw},choice('lcw-month',lcw),choice('lcw-week',lcw),
+      {heading:globalCalendar},choice('month',globalCalendar),choice('week',globalCalendar),
+    ];
+  }
   // En uzun örnek metin: sütun genişliği okunur kalacak kadar ölçülür.
   function widestSample(mode,lang){
     const en=langOf(lang)==='en';
-    switch(normalizeMode(mode)){
+    switch(granularity(mode)){
       case 'month':return en?'SEPTEMBER 2027':'AĞUSTOS 2027';
       case 'week':return en?'53. Week of 2027':'53. Hafta, 2027';
       default:return '00.00.00';
@@ -134,7 +151,8 @@
     try{storage()?.setItem(STORAGE_KEY,JSON.stringify(cache));}catch(_){}
     return true;
   }
+  function usesMerchCalendar(table){return Object.values(state()[table]||{}).some(isMerchMode);}
   function isCustom(table,key){ return get(table,key)!==DEFAULT_MODE; }
 
-  return {MODES,DEFAULT_MODE,STORAGE_KEY,TABLE_KEYS,normalizeMode,toDate,isoWeek,format,modeLabel,widestSample,sanitize,load,get,set,isCustom};
+  return {MODES,DEFAULT_MODE,STORAGE_KEY,TABLE_KEYS,normalizeMode,toDate,isoWeek,format,modeLabel,menuItems,widestSample,sanitize,load,get,set,isCustom,usesMerchCalendar};
 }));

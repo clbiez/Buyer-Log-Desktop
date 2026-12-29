@@ -80,3 +80,12 @@ test('köprü tarih sütununu ve ekran metnini verir; HTML GG/AA/YY maskesi ve x
   assert.doesNotMatch(html, /2027-04-05/);
   assert.doesNotMatch(html.split('<td').slice(-1)[0], /mso-number-format/);
 });
+
+test('LCW Nisan seçilince pano iş ayını, iç yapıştırma Mart tarihini taşır', t => {
+  const DD = require('../public/date-dimension');
+  t.after(() => DD.clearMerchCalendar());
+  DD.setMerchCalendar({ weeks: [{ year: 2026, week: 14, month: 4, monthWeek: 1, start: '2026-03-30' }] });
+  const { matrix, rawMatrix } = harness([{ id: 1, exFactory: '2026-03-31', note: '' }], 'lcw-month').selectedMatrix();
+  assert.equal(matrix[0][0], 'APRIL 2026');
+  assert.equal(rawMatrix[0][0], '2026-03-31');
+});
