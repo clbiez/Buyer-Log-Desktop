@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-12-28",
+  "publishedAt": "2026-12-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Capacity Request Excel’de tedarikçi adları",
-    "en": "Supplier names in Capacity Request exports"
+    "tr": "Yol görünümünde süreç takibi ve takvim seçimi",
+    "en": "Process tracking in Road view and calendar options"
   },
   "summary": {
-    "tr": "CP’de aynı üretici adı bir kez yazılır. Koleksiyon’da lisansör ve üretici adları, onay ve teklif bilgilerine göre gösterilir.",
-    "en": "CP lists matching manufacturer names once. Collection shows the licensor and manufacturer based on approvals and quotes."
+    "tr": "Yol görünümünde süreçler başlangıç tarihine göre sıralanır ve aynı durum etiketlerini kullanır. Tarih sütunları için LCW veya global takvimi seçebilirsiniz. Bu sürüm ayrıca sevkiyat tarihleri, kişisel notlar, ortak kumaşlar ve Capacity Request Excel çıktısındaki tedarikçi adlarıyla ilgili düzeltmeler içerir.",
+    "en": "Road view orders processes by start date and uses consistent status labels. You can choose the LCW or global calendar for date columns. This release also fixes shipment dates, personal notes, shared fabrics and supplier names in Capacity Request exports."
   },
   "changes": [
     {
