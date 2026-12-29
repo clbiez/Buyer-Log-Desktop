@@ -396,12 +396,36 @@
   }
 
   /* ---------- tarih seçici ---------- */
-  function calendarDay(country, iso, makers, includeRestart = true) {
+  // 2429 sayılı Kanun kapsamındaki sabit, tam gün tatiller. Kaynak gecikirse
+  // veya gün eksikse yalnız uyarıyı tamamla, iş günü hesabını değiştirme.
+  const fixedTurkeyDays = {
+    '01-01': ['Yılbaşı', "New Year's Day"],
+    '04-23': ['Ulusal Egemenlik ve Çocuk Bayramı', "National Sovereignty and Children's Day"],
+    '05-01': ['Emek ve Dayanışma Günü', 'Labour and Solidarity Day', 2009],
+    '05-19': ['Atatürk’ü Anma, Gençlik ve Spor Bayramı', 'Commemoration of Atatürk, Youth and Sports Day'],
+    '07-15': ['Demokrasi ve Millî Birlik Günü', 'Democracy and National Unity Day', 2017],
+    '08-30': ['Zafer Bayramı', 'Victory Day'],
+    '10-29': ['Cumhuriyet Bayramı', 'Republic Day'],
+  };
+  function fixedTurkeyHoliday(iso, settings, makers) {
+    const day = fixedTurkeyDays[iso.slice(5)];
+    if (!day) return null;
+    const [tr, en, since = 2000] = day, year = Number(iso.slice(0, 4));
+    if (year < since || year > 2100) return null;
+    return PC.assess({ country: 'TR', date: iso, holidays: [{ date: iso, name: L(tr, en) }], settings, makers });
+  }
+  // Kayıt/yapıştırma kontrolü (forDisplay=false) yalnız asıl takvimi kullanır.
+  function calendarDay(country, iso, makers, forDisplay = true) {
     if (!PC.isoDate(iso)) return null;
     const code = PC.countryCode(country);
-    const result = code ? assess(code, iso, { makers }).result : null;
-    const risk = includeRestart && code && !result ? restart(code, iso, makers) : null;
-    return dayWarning(result, risk, code === 'TR' ? null : turkeyHoliday(iso), iso);
+    let result = code ? assess(code, iso, { makers }).result : null;
+    let tr = code === 'TR' ? null : turkeyHoliday(iso);
+    if (forDisplay) {
+      if (code !== 'TR') tr ||= fixedTurkeyHoliday(iso, publicOnly);
+      else if (!result?.holidays.length) result = fixedTurkeyHoliday(iso, state.settings, makers) || result;
+    }
+    const risk = forDisplay && code && !result ? restart(code, iso, makers) : null;
+    return dayWarning(result, risk, tr, iso);
   }
   function calendarLegendHtml(country, isoDates) {
     const code = PC.countryCode(country);

@@ -179,6 +179,18 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.match(addHead,/Taş ekle · \d{2}\.\d{2}\.\d{2}/);
   await page.click(`${popSel} [data-pop-add="inspection"]`);
   await page.waitForSelector(`${popSel} [data-pop-status="done"]`);
+  const productionCountry=await page.evaluate(ref=>BLProductionCalendarRuntime.rowCountry(tableRangeVisibleRows('cp').find(row=>lineKeyOfRow(row)===ref),'cp'),ref);
+  for(const field of ['start','date','target']){
+    const input=popText(field);
+    assert.equal(await input.getAttribute('data-exf-cal-country')||'',productionCountry);
+    await input.fill('10.10.26');
+    await input.locator('..').locator('.datePickerBtn').click();
+    const holiday=page.locator('.dateCalendarPopup [data-cal-date="2026-10-29"][data-cal-tr]');
+    await holiday.waitFor();
+    assert.match(await holiday.getAttribute('aria-label'),/Resmi tatil/);
+    await holiday.click();
+    assert.equal(await popDate(field).inputValue(),'2026-10-29');
+  }
   assert.deepEqual(await page.locator(popSel+' [data-pop-status]').allTextContents(),['Başlangıç','Devam Etmekte','Bitiş','Reddedildi']);
   await page.click(`${popSel} [data-pop-status="done"]`);
   assert.equal(await page.getAttribute(`${popSel} [data-pop-status="done"]`,'aria-pressed'),'true');
@@ -188,6 +200,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await closed();
   let saved=await read();
   assert.equal(saved.inspection.status,'done');
+  assert.equal(saved.inspection.date,'2026-10-29');
   // Önceki istemciden gelen başarısız sonuç da uyarısını ve geçmişini korur.
   await okJson('/api/cp-road/milestones',{items:[{...identity,changes:{inspection:{base:saved.inspection,next:{date:saved.inspection.date,status:'failed',note:saved.inspection.note}}}}]});
   await page.evaluate(()=>BLCpRoadView.invalidate());

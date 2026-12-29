@@ -141,12 +141,38 @@ test('an input with data-exf-cal-country shows that country\'s production calend
   assert.equal(env.host().hidden, true);
 });
 
-test('without a calendar country the picker stays a plain LCW/GLB date picker', () => {
-  let asked = 0;
-  const env = load({ runtime: { calendarDay() { asked++; return { level: 'holiday', title: 'x' }; }, calendarLegendHtml() { asked++; return 'legend'; } } });
+test('plain date inputs load Turkish public holidays across years without production rules', () => {
+  let loaded = false;
+  const env = load({ runtime: {
+    calendarDay(country, iso, makers) {
+      assert.equal(country, '');
+      assert.equal(makers.length, 0);
+      return loaded && iso === '2027-01-01' ? { level: 'turkey', turkey: true, title: 'New Year' } : null;
+    },
+    calendarLegendHtml(country, range) {
+      assert.equal(country, '');
+      assert.deepEqual([...range], ['2026-12-28', '2027-02-07']);
+      return '<div class="pcCalendarLegend">Türkiye</div>';
+    },
+  } });
+  const input = new env.HTMLInputElement({ value: '2027-01-15' });
+  input.min = '2027-01-01';
+  env.picker.open(input);
+  assert.match(env.host().innerHTML, /pcCalendarLegend/);
+  loaded = true;
+  env.emit('bl:production-calendar-change');
+  assert.match(env.host().innerHTML, /data-date="2026-12-31" disabled/);
+  assert.match(env.host().innerHTML, /data-date="2027-01-01" data-cal-off="turkey" data-cal-tr="1" title="New Year" aria-label="New Year"/);
+  env.picker.close();
+  env.emit('bl:production-calendar-change');
+  assert.equal(env.host().hidden, true);
+});
+
+test('the LCW/GLB picker also works without the calendar runtime', () => {
+  const env = load();
   env.picker.open(new env.HTMLInputElement({ value: '2027-01-15' }));
-  assert.equal(asked, 0);
-  assert.doesNotMatch(env.host().innerHTML, /data-cal-off|pcCalendarLegend|legend/);
+  assert.match(env.host().innerHTML, /LCW \/ GLB/);
+  assert.doesNotMatch(env.host().innerHTML, /data-cal-off|pcCalendarLegend/);
 });
 
 test("the picker follows app-main's appLang binding (not window.appLang) in TR and EN", () => {

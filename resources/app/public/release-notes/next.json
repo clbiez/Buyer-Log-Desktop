@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Yol görünümünde tekrarlanan adımlar ve özel etiketler",
-    "en": "Repeated steps and custom labels in Road view"
+    "tr": "Yol görünümünde tekrarlanan adımlar, özel etiketler ve tatiller",
+    "en": "Repeated steps, custom labels and holidays in Road view"
   },
   "summary": {
-    "tr": "Aynı süreç için yeni bir adım ekleyebilir, ret durumunu işaretleyebilir ve kendi etiketlerinizi başka siparişlerde kullanabilirsiniz.",
-    "en": "Add another step for the same process, mark a rejection and reuse your labels on other orders."
+    "tr": "Aynı süreç için yeni bir adım ekleyebilir, ret durumunu işaretleyebilir ve kendi etiketlerinizi başka siparişlerde kullanabilirsiniz. Tüm tarih seçicilerde Türkiye’nin resmî tatilleri de görünür.",
+    "en": "Add another step for the same process, mark a rejection and reuse your labels on other orders. All date pickers also show Turkish public holidays."
   },
   "changes": [
     {
@@ -36,6 +36,20 @@
       "body": {
         "tr": "Taş ekle menüsünde Özel etiketler bölümüne bir ad yazıp Etiket ekle’ye basın. Etiketi farklı siparişlerde veya aynı siparişte tekrar kullanabilirsiniz. Listenizden kaldırdığınız etiketler kayıtlı adımlarda görünmeye devam eder.",
         "en": "Enter a name under Custom labels in the Add milestone menu and choose Add label. Reuse it on other orders or more than once on the same order. Removing it from your list preserves existing steps."
+      },
+      "visual": { "kind": "none" }
+    },
+    {
+      "id": "public-holidays-all-date-pickers",
+      "type": "fix",
+      "module": { "tr": "Tarih seçiciler", "en": "Date pickers" },
+      "title": {
+        "tr": "Resmî tatiller tüm tarih seçicilerde görünüyor",
+        "en": "Public holidays appear in all date pickers"
+      },
+      "body": {
+        "tr": "Yol görünümünde başlangıç, bitiş ve hedef tarihini seçerken Türkiye’nin ve siparişin üretildiği ülkenin tatillerini görebilirsiniz. Diğer tarih alanlarında da Türkiye’nin resmî tatilleri işaretlenir. Tatil adını görmek için günün üzerine gelin. Tatil günlerini seçmeye devam edebilirsiniz.",
+        "en": "When choosing a start, end or target date in Road view, you can see public holidays in Türkiye and the order’s production country. All other date fields also show Turkish public holidays. Hover over a day to see the holiday name. You can still select these dates."
       },
       "visual": { "kind": "none" }
     }

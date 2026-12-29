@@ -55,9 +55,9 @@
           </tr></thead>
           <tbody><tr>
             <td><select data-field="country" aria-labelledby="mbCalcColCountry"></select></td>
-            <td><input type="date" data-date-native data-field="ex" data-cal-tr-only="1" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColEx"></td>
+            <td><input type="date" data-date-native data-field="ex" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColEx"></td>
             <td><input type="number" data-field="exRetail" step="1" inputmode="numeric" aria-labelledby="mbCalcColExRetail"></td>
-            <td><input type="date" data-date-native data-field="retail" data-cal-tr-only="1" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColRetail"></td>
+            <td><input type="date" data-date-native data-field="retail" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColRetail"></td>
           </tr></tbody>
         </table>
         <p class="mbCalcHint" data-result="status" role="status" aria-live="polite"></p>

@@ -53,3 +53,36 @@ test('dateCalendarWeekPair merch takvimi yokken LCW için tire, GLB için ISO ha
   const fn2=new Function('window','isoWeekNumber',`${src};return dateCalendarWeekPair;`)({BLDateDimension:merchFake},()=>0);
   assert.deepEqual(fn2(new Date(2026,9,12)),{lcw:'41',glb:'42'});
 });
+
+test('işaretsiz tarih alanı da açıkken gelen tatilleri gösterir ve tarih kısıtını korur',()=>{
+  const popup={querySelectorAll:()=>[],querySelector:()=>({addEventListener(){}})};
+  let loaded=false;
+  const runtime={
+    calendarDay(country,iso){
+      assert.equal(country,'');
+      return loaded&&iso==='2026-10-29'?{level:'turkey',turkey:true,title:'Cumhuriyet Bayramı'}:null;
+    },
+    calendarLegendHtml(country,range){
+      assert.equal(country,'');
+      assert.deepEqual(range,['2026-09-28','2026-11-08']);
+      return '<div class="pcCalendarLegend">Türkiye</div>';
+    },
+  };
+  const ctx={
+    window:{BLProductionCalendarRuntime:runtime},appLang:'tr',_dateCalendarPopup:popup,
+    _dateCalendarDisplay:{_nativeDateInput:{value:''},dataset:{}},_dateCalendarMonth:new Date(2026,9,1),
+    DATE_CAL_MONTHS:[],DATE_CAL_DAYS:[],dateFromISOInput:()=>null,toDateOnly:d=>d,
+    dateCalendarWeekPair:()=>({lcw:'41',glb:'42'}),dateCalendarAllowed:(_,d)=>d.getDate()!==28,
+    toISODate:d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-'),
+    escapeHtml:s=>s,dateDisplayFromISO:s=>s,requestAnimationFrame(){},positionDateCalendarPopup(){},
+  };
+  const render=new Function(...Object.keys(ctx),fnBody('renderDateCalendarPopup')+';return renderDateCalendarPopup;')(...Object.values(ctx));
+  render();
+  assert.match(popup.innerHTML,/pcCalendarLegend/);
+  assert.doesNotMatch(popup.innerHTML,/data-cal-tr/);
+  loaded=true;
+  assert.match(app,/bl:production-calendar-change',\(\)=>\{ if\(_dateCalendarPopup\) renderDateCalendarPopup\(\)/);
+  render();
+  assert.match(popup.innerHTML,/data-cal-date="2026-10-29"\s+aria-label="Cumhuriyet Bayramı" data-cal-off="turkey" data-cal-tr="1"/);
+  assert.match(popup.innerHTML,/data-cal-date="2026-10-28" disabled/);
+});
