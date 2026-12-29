@@ -8337,7 +8337,17 @@ function cpFlowStartPoints(row,segment){
     {name:en?'Shipment Approval Date':'Sevkiyat Onay Tarihi',d:dateOrdinal(row?.['Buying Son Onay Tarihi'])},
     {name:'Handover',d:dateOrdinal(segment.handover||st?.ms?.handover)}
   ];
-  return points[0].d==null&&points[1].d==null?[]:points.filter(p=>p.d!=null);
+  if(!segment.arrivedDates&&points[0].d==null&&points[1].d==null)return [];
+  if(segment.arrivedDates){
+    const labels=CP_STAGE_MILESTONE_LABELS[en?'en':'tr'];
+    for(const key of CP_STAGE_MILESTONE_ORDER){
+      const value=segment.arrivedDates[key];
+      if(value)points.push({name:labels[key],d:dateOrdinal(value)});
+    }
+    if(segment.entry)points.push({name:labels.warehouseEntry,d:dateOrdinal(segment.entry),entry:true});
+    else if(segment.arrival)points.push({name:en?'Warehouse date (IAS)':'Antrepo tarihi (IAS)',d:dateOrdinal(segment.arrival)});
+  }
+  return points.filter(p=>p.d!=null);
 }
 // Ortak eksen: tüm segmentlerin tarihleri + bugün + Retail; en az 3 hafta.
 function cpFlowAxis(row,segments,today){
@@ -8474,12 +8484,17 @@ function cpFlowStageSpec(segment,today){
   return {segments,nodes,plan};
 }
 // Antrepoya girmiş parsiyel: gerçekleşen baz → giriş süresi ve kurala göre farkı.
-function cpFlowRealizedSpec(done){
+function cpFlowRealizedSpec(done,detailed=false){
+  if(!done)return {segments:[],nodes:[],plan:null};
   const en=appLang==='en',lang=en?'en':'tr',g=en?'d':'g',a=dateOrdinal(done.start),b=dateOrdinal(done.entry);
   const from=CP_STAGE_MILESTONE_LABELS[lang][done.basis]||done.basis,n=Number(done.vsRule),has=done.vsRule!=null&&Number.isFinite(n);
+  const plan=done.ruleDays!=null&&a!=null?{a,b:a+Number(done.ruleDays),label:`plan ${cpFlowFmt(a+Number(done.ruleDays))}`,title:en?`Transit rule ${done.ruleDays} d from ${from}`:`${from} + yol süresi kuralı ${done.ruleDays} g`}:null;
+  // Ara tarihler varsa şeridi cpFlowAddStart gün gün çizer. Toplam süre
+  // sonuç sütununda, kural planı kendi bazında kalır.
+  if(detailed)return {segments:[],nodes:[],plan};
   return {segments:[{a,b,style:'done',tone:has?cpFlowTone(-n):'ok',label:`✓ ${done.days} ${g}${has?` · ${cpStageShiftText(n)}`:''}`,short:`✓ ${done.days} ${g}`,title:cpRealizedWhyText(done)}],
     nodes:[{d:a,kind:'done',label:`${from} ${cpFlowFmt(a)}`},{d:b,kind:'done',label:`Antrepo ${cpFlowFmt(b)}`}],
-    plan:done.ruleDays!=null&&a!=null?{a,b:a+Number(done.ruleDays),label:`plan ${cpFlowFmt(a+Number(done.ruleDays))}`,title:en?`Transit rule ${done.ruleDays} d from ${from}`:`${from} + yol süresi kuralı ${done.ruleDays} g`}:null};
+    plan};
 }
 // Aşama modeli olmayan segment: Handover / Ex-Factory → antrepo tarihi.
 function cpFlowPlainSpec(row,segment,today){
@@ -8550,6 +8565,8 @@ function cpFlowResultHtml(row,segment,done,focus){
     const n=Number(done.vsRule),has=done.vsRule!=null&&Number.isFinite(n);
     return `<div class="cpFlowResult"><span class="cpFlowResultKey">${done.entrySource==='actual'?(en?'Antrepo entry':'Antrepo girişi'):(en?'Warehouse date (IAS)':'Antrepo tarihi (IAS)')}</span><strong>${fmtDate(coerceDateLoose(done.entry))||'—'}</strong><small class="cpStageShift ${has?(n>0?'is-early':n<0?'is-late':''):''}" title="${escapeHtml(cpRealizedWhyText(done))}" data-no-i18n>${escapeHtml(`✓ ${done.days} ${en?'d':'g'}${has?` · ${cpStageShiftText(n)}`:''}`)}</small></div>`;
   }
+  // Handover yoksa süre hesaplanamaz, fakat gerçekleşen giriş yine önceliklidir.
+  if(segment.entry)return `<div class="cpFlowResult"><span class="cpFlowResultKey">${en?'Antrepo entry':'Antrepo girişi'}</span><strong>${fmtDate(coerceDateLoose(segment.entry))}</strong></div>`;
   const calculated=segment.kind==='production'||segment.kind==='shortage';
   return `<div class="cpFlowResult"><span class="cpFlowResultKey">${en?'Warehouse ETA':'Antrepo tarihi'}</span><strong>${fmtDate(coerceDateLoose(segment.arrival))||'—'}</strong>${calculated?`<small>${en?'Calculated from Ex-Factory':'Ex-Factory üzerinden hesaplandı'}</small>`:''}</div>`;
 }
@@ -8558,7 +8575,7 @@ function cpFlowResultHtml(row,segment,done,focus){
 function cpFlowAddStart(spec,points,today){
   if(!points.length)return;
   spec.startDates=points;
-  const first=spec.nodes[0],byDay=new Map();
+  const first=spec.nodes[0],byDay=new Map(),entry=points.find(p=>p.entry);
   for(const p of points){
     const label=`${p.name} ${cpFlowFmt(p.d)}`;
     if(!byDay.has(p.d))byDay.set(p.d,[]);
@@ -8567,14 +8584,14 @@ function cpFlowAddStart(spec,points,today){
   for(const [d,labels] of byDay){
     const node=spec.nodes.find(n=>n.d===d);
     if(!node){
-      spec.nodes.push({d,kind:d<=today?'done':'next',label:'',title:labels.join(' · ')});
+      spec.nodes.push({d,kind:d<=today?'done':'next',label:entry?.d===d?`Antrepo ${cpFlowFmt(d)}`:'',title:labels.join(' · ')});
       continue;
     }
     if(labels.includes(node.label))node.label='';
     node.title=[...labels,node.label].filter(Boolean).join(' · ');
   }
   // Daha geç bir ASAS onayı (ör. başka parsiyel) geçmişe doğru çizgi üretmez.
-  const days=[...byDay.keys()].filter(d=>!first||d<first.d).sort((a,b)=>a-b);
+  const days=[...byDay.keys()].filter(d=>(!first||d<first.d)&&(!entry||d<=entry.d)).sort((a,b)=>a-b);
   if(first)days.push(first.d);
   const before=[];
   for(let i=1;i<days.length;i++){
@@ -8589,7 +8606,8 @@ function cpFlowAddStart(spec,points,today){
 function cpFlowLaneHtml(row,segment,segments,axis,today,focus){
   const priority=Number(segment.priority)||2;
   const done=segment.stage?null:cpSegmentRealized(row,segment);
-  const spec=segment.stage&&segment.stage.eta?cpFlowStageSpec(segment,today):done?cpFlowRealizedSpec(done):cpFlowPlainSpec(row,segment,today);
+  const spec=segment.stage?.eta?cpFlowStageSpec(segment,today)
+    :done||segment.arrivedDates?cpFlowRealizedSpec(done,!!segment.arrivedDates):cpFlowPlainSpec(row,segment,today);
   cpFlowAddStart(spec,cpFlowStartPoints(row,segment),today);
   return `<div class="cpFlowLane priority-${priority}${focus===segment?' is-focus':''}" data-seg="${escapeHtml(segment.id||'')}">${cpFlowLaneInfoHtml(row,segment,segments)}${cpFlowTrackHtml(axis,today,row,spec)}${cpFlowResultHtml(row,segment,done,focus)}</div>`;
 }
