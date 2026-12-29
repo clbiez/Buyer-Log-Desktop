@@ -42,8 +42,9 @@ function compareEventOrder(a, b) {
    (_subfieldWriters/_subfieldOrders) tutar. `subfields` taşımayan eski sürüm
    olayı nesnenin tamamını yazar: eski davranış aynen korunur. */
 /* Alt alan saatli bileşik alanlar: dates (ex/retail/mb) ve CP Yol kilometre taşları (taş başına).
-   Taş kimlikleri tek kaynaktan (public/cp-road-engine.js MANUAL_IDS) okunur. */
-const COMPOSITE_FIELDS = Object.freeze({ dates: Object.freeze(['ex', 'retail', 'mb']), milestones: Object.freeze([...require('../../public/cp-road-engine').MANUAL_IDS]) });
+   Yol için yalnız motorun tanıdığı sabit ve numaralı taş kimliklerine izin verilir. */
+const { MANUAL_IDS, isManualId } = require('../../public/cp-road-engine');
+const COMPOSITE_FIELDS = Object.freeze({ dates: Object.freeze(['ex', 'retail', 'mb']), milestones: MANUAL_IDS });
 function normalizeSubfields(patch, subfields) {
   if (!subfields || typeof subfields !== 'object' || !patch || typeof patch !== 'object') return null;
   const out = {};
@@ -51,7 +52,7 @@ function normalizeSubfields(patch, subfields) {
     if (!Object.prototype.hasOwnProperty.call(patch, field) || !Array.isArray(subfields[field])) continue;
     const value = patch[field];
     if (value != null && (typeof value !== 'object' || Array.isArray(value))) continue;
-    const list = [...new Set(subfields[field].map(String))].filter(sub => allowed.includes(sub)).sort();
+    const list = [...new Set(subfields[field].map(String))].filter(field === 'milestones' ? isManualId : sub => allowed.includes(sub)).sort();
     if (list.length) out[field] = list;
   }
   return Object.keys(out).length ? out : null;
@@ -65,6 +66,15 @@ function mergeCompositeField({ current, value, subs, allowed, writer, seen, orde
   // yazmıştır. Saatler bir kez tutulmaya başlandıysa bütün yazara düşülmez:
   // o yazar yalnız başka bir alt alanı yazmış olabilir.
   const legacy = !priorWriters || typeof priorWriters !== 'object';
+  // Silinen tekrarların saatleri de korunur. Eski tam kayıtta sabit alanların
+  // tamamı yazılmış sayılır. Diğer durumlarda yalnız görülen kimlikler yeterli.
+  if (allowed === MANUAL_IDS) {
+    const keys = new Set(legacy ? MANUAL_IDS : Object.keys(priorWriters));
+    for (const key of Object.keys(incoming)) keys.add(key);
+    if (legacy) for (const key of Object.keys(result)) keys.add(key);
+    for (const key of subs) keys.add(key);
+    allowed = [...keys].filter(isManualId);
+  }
   for (const sub of allowed) {
     const lastWriter = legacy ? wholeWriter : priorWriters[sub], lastOrder = legacy ? wholeOrder : priorOrders && priorOrders[sub];
     if (lastWriter) subWriters[sub] = { ...lastWriter };

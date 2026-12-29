@@ -37,7 +37,7 @@
      sona eklenir; kimlik yeniden adlandırılmaz. */
   const MANUAL_IDS = Object.freeze(['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3', 'lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
   const CUSTOM_IDS = Object.freeze(['custom1', 'custom2', 'custom3']);
-  /* Kayıp zaman: sürecin kaybettiği tarih aralığı yolda kırmızı boyanır (sipariş başına en çok 5).
+  /* Kayıp zaman: sürecin kaybettiği tarih aralığı yolda kırmızı boyanır.
      Fabrika kapanışından farkı: hedef hesabını kaydırmaz; isteğe bağlı olarak bir sürece bağlanır. */
   const LOST_IDS = Object.freeze(['lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
 
@@ -71,30 +71,80 @@
   ].map(item => Object.freeze({ ...item, editable: MANUAL_IDS.includes(item.id) })));
   const BY_ID = Object.freeze(Object.fromEntries(CATALOG.map(item => [item.id, item])));
 
-  /* Kayıt sözleşmesi değişmez. Eski ret ve başarısız kontrol sonuçlarını da koru. */
+  // İlk kaydın kimliği sabittir. Tekrarın sıra numarası tarihten ve diğer kayıtların
+  // silinmesinden bağımsızdır. Serbest metin hiçbir zaman ortak alan anahtarı olmaz.
+  const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+  const CUSTOM_ID = /^custom[1-9]\d{0,5}$/;
+  const LOST_ID = /^lost[1-9]\d{0,5}$/;
+  function itemFor(id) {
+    if (typeof id !== 'string' || id.length > 24) return null;
+    if (own(BY_ID, id)) return BY_ID[id];
+    if (LOST_ID.test(id)) return { ...BY_ID.lost1, id };
+    const match = /^([a-zA-Z]+\d*)_([1-9]\d{0,5})$/.exec(id);
+    const baseId = match ? match[1] : id;
+    const base = CUSTOM_ID.test(baseId) ? BY_ID.custom1 : own(BY_ID, baseId) && BY_ID[baseId];
+    if (!base || !base.editable || base.lost || (match && match[2] === '1')) return null;
+    return { ...base, id, baseId, number: match ? Number(match[2]) : 1, plm: null, source: 'manual' };
+  }
+  function isManualId(id) {
+    return own(BY_ID, id) ? BY_ID[id].editable : !!itemFor(id);
+  }
+  const labelKey = name => text(name, LIMITS.label).normalize('NFC').toLowerCase();
+  // Menüyü oluştururken her etiket için siparişi tekrar tarama. PLM kanıtı
+  // ve kayıp zamanın bağlı olduğu eski adım da kendi numarasını korur.
+  function additions(entries, milestones = []) {
+    const counts = new Map(), names = new Map();
+    let lastCustom = 0;
+    function reserve(id, label) {
+      const item = itemFor(id);
+      if (!item?.editable || item.lost) return;
+      const base = item.baseId || id;
+      counts.set(base, Math.max(counts.get(base) || 0, item.number || 1));
+      if (item.custom) {
+        lastCustom = Math.max(lastCustom, Number(base.slice(6)));
+        if (label) names.set(labelKey(label), base);
+      }
+    }
+    for (const [id, entry] of Object.entries(entries)) {
+      reserve(id, entry.label);
+      if (entry.process) reserve(entry.process);
+    }
+    for (const m of milestones) if (m.source === 'plm') reserve(m.id);
+    function nextId(base) {
+      const last = counts.get(base) || 0;
+      return last ? base + '_' + (last + 1) : base;
+    }
+    function nextCustomId(label) {
+      const base = names.get(labelKey(label));
+      return base ? nextId(base) : 'custom' + (lastCustom + 1);
+    }
+    return { nextId, nextCustomId };
+  }
+
   const STATUSES = Object.freeze({
     approval: ['done', 'failed', 'open'],
     inspection: ['done', 'failed', 'open'],
-    event: ['done', 'open'],
+    event: ['done', 'failed', 'open'],
     period: [],
   });
-  const PROCESS_STATUSES = Object.freeze(['start', 'open', 'done']);
+  const PROCESS_STATUSES = Object.freeze(['start', 'open', 'done', 'failed']);
   const PROCESS_LABELS = Object.freeze({
     start: { tr: 'Başlangıç', en: 'Start' },
     open: { tr: 'Devam Etmekte', en: 'In progress' },
     done: { tr: 'Bitiş', en: 'End' },
+    failed: { tr: 'Reddedildi', en: 'Rejected' },
   });
   const STATUS_LABELS = Object.freeze({
-    approval: { ...PROCESS_LABELS, failed: { tr: 'Reddedildi', en: 'Rejected' } },
-    inspection: { ...PROCESS_LABELS, failed: { tr: 'Kaldı (fail)', en: 'Failed' } },
+    approval: PROCESS_LABELS,
+    inspection: PROCESS_LABELS,
     event: PROCESS_LABELS,
     period: {},
   });
 
   // Başlangıç, yalnız başlangıç tarihiyle saklanır. Açık seçimi 'open' olarak ayrışır.
   function processStatus(entry) {
-    if (entry.status === 'open') return 'open';
-    if (entry.date || entry.status === 'done' || entry.status === 'failed') return 'done';
+    if (entry.status === 'open' || entry.status === 'failed') return entry.status;
+    if (entry.date || entry.status === 'done') return 'done';
     return entry.start ? 'start' : '';
   }
 
@@ -141,20 +191,21 @@
 
   /* ---------- elle girilen taş: doğrulama ---------- */
   function statusLabel(id, status, lang) {
-    const item = BY_ID[id];
+    const item = itemFor(id);
     return item ? T(STATUS_LABELS[item.type][status], lang) : '';
   }
-  function entryLabel(id, entry, lang) {
-    const item = BY_ID[id];
+  function entryLabel(id, entry, lang, short = false) {
+    const item = itemFor(id);
     if (!item) return String(id || '');
-    if (item.custom && entry && text(entry.label, LIMITS.label)) return text(entry.label, LIMITS.label);
-    return T(item.label, lang);
+    const name = item.custom && entry && text(entry.label, LIMITS.label);
+    const label = name || T(short || item.number > 1 ? item.short : item.label, lang);
+    return item.number > 1 ? item.number + '. ' + label : label;
   }
 
   /* raw → {ok, value, errors}. value null = kayıt silinir (hiç bilgi yok).
      Yazar ve zaman damgası çağıranın işidir (sunucu oturumdan yazar). */
   function validateEntry(id, raw) {
-    const item = BY_ID[id];
+    const item = itemFor(id);
     const errors = [];
     const err = (code, tr, en) => errors.push({ code, tr, en });
     if (!item || !item.editable) { err('MILESTONE_UNKNOWN', 'Bilinmeyen kilometre taşı.', 'Unknown milestone.'); return { ok: false, value: null, errors }; }
@@ -179,7 +230,8 @@
     const label = item.custom ? text(raw.label, LIMITS.label) : '';
     // Kayıp zamanın bağlı olduğu süreç: dönem olmayan bir taş kimliği (boş = genel).
     const process = item.lost ? text(raw.process, 24) : '';
-    if (process && !(BY_ID[process] && BY_ID[process].type !== 'period')) err('MILESTONE_PROCESS_INVALID', 'Kayıp zamanın süreci geçersiz.', 'The process of the lost time is not valid.');
+    const linked = process && itemFor(process);
+    if (process && (!linked || linked.type === 'period')) err('MILESTONE_PROCESS_INVALID', 'Kayıp zamanın süreci geçersiz.', 'The process of the lost time is not valid.');
     if (status && !STATUSES[item.type].includes(status)) err('MILESTONE_STATUS_INVALID', 'Durum bu kilometre taşı için geçersiz.', 'Status is not valid for this milestone.');
     if ((status === 'done' || status === 'failed') && !date) err('MILESTONE_DATE_REQUIRED', 'Bitiş tarihini girin.', 'Enter the end date.');
     if (start && date && status === 'open') err('MILESTONE_OPEN_END', 'Devam eden süreçte bitiş tarihini boş bırakın.', 'Leave End blank for a process in progress.');
@@ -211,8 +263,7 @@
   function normalizeEntries(raw) {
     const out = {};
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
-    for (const id of MANUAL_IDS) {
-      if (!Object.prototype.hasOwnProperty.call(raw, id)) continue;
+    for (const id of Object.keys(raw)) {
       const check = validateEntry(id, raw[id]);
       if (!check.ok || !check.value) continue;
       const stamp = raw[id] || {};
@@ -334,7 +385,13 @@
     const calendar = source.calendar || null;
     const stage = String(source.stage == null ? '' : source.stage).trim().toUpperCase();
     const milestones = [], periods = [];
-    for (const item of CATALOG) {
+    let catalog = CATALOG;
+    for (const id of Object.keys(entries)) {
+      if (own(BY_ID, id)) continue;
+      if (catalog === CATALOG) catalog = CATALOG.slice();
+      catalog.push(itemFor(id));
+    }
+    for (const item of catalog) {
       if (item.type === 'period') {
         const entry = entries[item.id];
         if (entry && entry.date && entry.until) periods.push({ id: item.id, kind: item.lost ? 'lost' : 'closure', from: entry.date, to: entry.until, days: diffDays(entry.until, entry.date) + 1, process: entry.process || '', note: entry.note || '', byName: entry.byName || '', at: entry.at || '', source: 'manual' });
@@ -562,11 +619,11 @@
     if (a == null || b == null) return null;
     const lo = Math.min(a, b), hi = Math.max(a, b);
     const first = includeFirst ? lo : lo + 1, total = hi - first + 1;
-    const closure = periods.find(p => p.kind === 'closure');
+    const closures = periods.filter(p => p.kind === 'closure');
     let off = 0;
     for (let day = first; day <= hi; day++) {
       const iso = fromOrdinal(day);
-      if (isOff(iso) || (closure && iso >= closure.from && iso <= closure.to)) off++;
+      if (isOff(iso) || closures.some(p => iso >= p.from && iso <= p.to)) off++;
     }
     return {from: fromOrdinal(lo), to: fromOrdinal(hi), total, off, working: total - off};
   }
@@ -599,6 +656,7 @@
   return Object.freeze({
     MANUAL_IDS, CUSTOM_IDS, LOST_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
     isoDate, ordinal, fromOrdinal, addDays, diffDays,
+    itemFor, isManualId, additions, labelKey,
     PROCESS_STATUSES, processStatus, statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
     validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, stageReached, buildRoad, offBands, measureDays,
   });

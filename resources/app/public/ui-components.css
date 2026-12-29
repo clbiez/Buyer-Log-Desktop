@@ -14550,6 +14550,8 @@ html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-d
 }
 html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-start {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
+html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-failed {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+}
 html[data-ui-system="manifest"] .cpRoadPopStatus .tbtn[aria-pressed="true"].is-open {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
 }
 html[data-ui-system="manifest"] .cpRoadEditNotes {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
