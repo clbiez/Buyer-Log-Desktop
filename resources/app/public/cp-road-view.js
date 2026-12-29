@@ -32,6 +32,7 @@ const ZOOMS=['fit','3','6','12'];
 const PHASES=['production','logistics','sales'];
 const PHASE_LABELS={production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
 const ANCHOR_LABELS={exFactory:{tr:'Ex-F.',en:'Ex-F.'},opd:{tr:'OPD',en:'OPD'}};
+const LABELS_KEY='buyerlog.cpRoadLabels.v1';
 const FIELDS=['start','date','until','target','status','note','label','process'];
 // Sipariş özeti: kullanıcının seçtiği CP sütunları, tablodaki sırayla. Varsayılan eski sabit özettir.
 const DEFAULT_SUMMARY=Object.freeze(['C.Code','Colour','Country','Manufacturer','Ex-factory','Retail Date']),MAX_SUMMARY=8;
@@ -509,14 +510,13 @@ function lostLabel(lane,period){
   return (name?name+' · ':'')+L('kayıp','lost')+' '+lostDaysText(period.days);
 }
 function periodTitle(lane,period){
-  if(period.kind!=='lost')return L('Fabrika kapanışı','Factory closure')+': '+fmt(period.from)+' – '+fmt(period.to)+(period.note?' · '+period.note:'');
+  if(period.kind!=='lost')return milestoneLabel(period.id,period,false)+': '+fmt(period.from)+' – '+fmt(period.to)+(period.note?' · '+period.note:'');
   const name=processName(lane,period.process,false);
   return L('Kayıp zaman','Lost time')+(name?' · '+name:'')+': '+fmt(period.from)+' – '+fmt(period.to)+' · '+lostDaysText(period.days)+(period.note?' · '+period.note:'');
 }
 function milestoneLabel(id,entry,short){
-  const item=R.BY_ID[id];if(!item)return entry&&clean(entry.label)?clean(entry.label):id; // checklist taşı: kullanıcının adı
-  if(item.custom&&entry&&clean(entry.label))return clean(entry.label);
-  return T(short?item.short:item.label);
+  if(id.startsWith('chk:'))return clean(entry?.label)||id;
+  return R.entryLabel(id,entry,lang(),short);
 }
 function statusText(m){
   if(m.statusOnly&&orders)return L('Statüyle doğrulandı · Sipariş tarihi','Confirmed by status · Order date');
@@ -546,7 +546,6 @@ function nodeTitle(m){
   const parts=[milestoneLabel(m.id,m,false),statusText(m)];
   if(m.date)parts.push(fmt(m.date));
   if(m.target&&m.target.date)parts.push(targetName(m)+' '+fmt(m.target.date)+(m.delta!=null&&m.delta!==0?` (${signed(m.delta)} ${dayUnit()})`:''));
-  if(m.source==='manual'&&m.status==='failed')parts.push(R.statusLabel(m.id,'failed',lang()));
   if(m.source==='plm')parts.push('PLM');
   if(m.source==='checklist')parts.push(L('Checklist','Checklist'));
   if(m.note)parts.push(m.note);
@@ -732,14 +731,14 @@ function trackHtml(lane,axis,today){
     if(b<=a)continue;
     const lost=period.kind==='lost',title=periodTitle(lane,period);
     html+=`<span class="cpRoadPeriod${lost?' is-lost':''}" role="button" tabindex="0" data-road-node="${period.id}" data-road-at="${from}" data-road-field="date"${editable?' data-road-drag':''} style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.4))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
-    labels.push({pos:(x(a)+x(b))/2,id:period.id,at:from,title,text:lost?lostLabel(lane,period):L('Kapanış','Closure')+' '+fmt(period.from)+' – '+fmt(period.to),tone:lost?'late':'warn',rank:1});
+    labels.push({pos:(x(a)+x(b))/2,id:period.id,at:from,title,text:lost?lostLabel(lane,period):milestoneLabel(period.id,period,true)+' '+fmt(period.from)+' – '+fmt(period.to),tone:lost?'late':'warn',rank:1});
   }
   for(const m of road.milestones){
     if(m.interval){intervals.push(m);continue;}
     const actual=R.ordinal(m.date),target=R.ordinal(m.target&&m.target.date),hollow=actual==null;
     const at=hollow?target:actual;
     if(!inside(at))continue;
-    const item=R.BY_ID[m.id],movable=editable&&item&&item.editable;
+    const movable=editable&&m.editable;
     // Plan ve doğrulanmamış tarihler, kendi gününde içi boş bir işaretle kalır.
     const ring=hollow||(m.source==='system'&&m.status!=='done');
     const key=KEY_DATES[m.id];
@@ -856,6 +855,7 @@ function drawLegend(el){
     item('start','is-node is-node-start',L('Başlangıç','Start'))+
     item('warn','is-node is-node-warn',L('Devam Etmekte','In progress'))+
     item('done','is-node is-node-done',L('Bitiş','End'))+
+    item('failed','is-node is-node-late',L('Reddedildi','Rejected'))+
     item('late','is-node is-node-late',L('Gecikme / sorun','Delay / issue'))+
     item('target','is-node is-target',L('Hedef','Target'))+
     item('elapsed','is-elapsed',L('Geçen süre','Elapsed time'))+
@@ -884,6 +884,7 @@ function matchesRoad(lane,axis,t){
     // Bir taş birden fazla başlıkla eşleşebilir (ör. geç tamamlanan onay).
     if(has(KEY_DATES[m.id]))return true;
     if(has('done')&&m.status==='done')return true;
+    if(has('failed')&&m.status==='failed')return true;
     if(has('late')&&m.tone==='late')return true;
     if(m.processStatus==='start'){
       if(has('start'))return true;
@@ -1164,8 +1165,11 @@ function placePop(){
 function syncPop(){
   if(!pop)return;
   const lane=lanesByRef.get(pop.ref);if(lane)pop.lane=lane;
+  if(pop.mode==='add'&&cache.has(pop.ref)&&pop.entries!==cache.get(pop.ref)){
+    pop.entries=cache.get(pop.ref);renderPop();return;
+  }
   // Canlı yenilemede sistem taşının açık bilgi kutusu eski gerçekleşme durumunu göstermesin.
-  if(lane&&pop.mode==='info'&&R.BY_ID[pop.id]?.source==='system'){
+  if(lane&&pop.mode==='info'&&R.itemFor(pop.id)?.source==='system'){
     if(!lane.road.milestones.some(m=>m.id===pop.id)){closePop(true);return;}
     const focus=pop.el.contains(doc.activeElement)?(doc.activeElement.hasAttribute('data-pop-lost')?'[data-pop-lost]':'[data-pop-close]'):null;
     renderPop();
@@ -1185,9 +1189,9 @@ function captureDraft(){
   pop.el.querySelectorAll('[data-f]:not(.dateKeyboardInput)').forEach(input=>{pop.draft[input.dataset.f]=input.value;});
 }
 function editHtml(state){
-  const item=R.BY_ID[state.id],lane=state.lane,d=state.draft,m=lane.road.milestones.find(x=>x.id===state.id)||null;
+  const item=R.itemFor(state.id),lane=state.lane,d=state.draft,m=lane.road.milestones.find(x=>x.id===state.id)||null;
   const dis=state.saving?' disabled':'';
-  const head=item.custom?`<input type="text" data-f="label" maxlength="${R.LIMITS.label}" value="${esc(d.label||'')}" placeholder="${esc(L('Olay adı','Event name'))}" aria-label="${esc(L('Olay adı','Event name'))}"${dis}>`:`<b>${esc(T(item.label))}</b>`;
+  const head=item.custom?`${item.number>1?`<span>${item.number}.</span>`:''}<input type="text" data-f="label" maxlength="${R.LIMITS.label}" value="${esc(d.label||'')}" placeholder="${esc(L('Olay adı','Event name'))}" aria-label="${esc(L('Olay adı','Event name'))}"${dis}>`:`<b>${esc(milestoneLabel(state.id,d,false))}</b>`;
   const calendar=lane.scope.country?` data-exf-cal-country="${esc(lane.scope.country)}" data-exf-cal-makers="${esc(lane.scope.makerKeys)}"`:'';
   const field=(f,label)=>`<label class="cpRoadPopField"><span>${esc(label)}</span><input type="date" data-f="${f}"${calendar} value="${esc(d[f]||'')}"${dis}></label>`;
   const dates=item.type==='period'?field('date',L('Başlangıç','Start'))+field('until',L('Bitiş','End')):field('start',L('Başlangıç','Start'))+field('date',L('Bitiş','End'))+field('target',L('Hedef (elle)','Target (manual)'));
@@ -1196,7 +1200,6 @@ function editHtml(state){
   const statuses=item.type==='period'?[]:R.PROCESS_STATUSES,selected=R.processStatus(d);
   const chips=statuses.length?`<div class="cpRoadPopStatus" role="group" aria-label="${esc(L('Durum','Status'))}">${statuses.map(value=>`<button type="button" class="tbtn is-${value}" data-pop-status="${value}" aria-pressed="${selected===value}"${dis}>${esc(R.statusLabel(state.id,value,lang()))}</button>`).join('')}</div>`:'';
   const hints=[targetHint(m),evidenceText(item,lane)].filter(Boolean);
-  if(state.base?.status==='failed')hints.push(L('Kayıtlı sonuç','Saved outcome')+' · '+R.statusLabel(state.id,'failed',lang()));
   if(item.type!=='period')hints.push(L('Başlangıç paralel yolu açar. Hedefe tahmini, bitişe gerçekleşen tarihi girin.','Start adds a parallel timeline. Use Target for the estimate and End for the actual finish.'));
   const entry=state.base,history=historyText(state.id,entry);
   const meta=[stampText(entry),history?L(`${entry.history.length} önceki kayıt`,`${entry.history.length} earlier`):''].filter(Boolean).join(' · ');
@@ -1232,12 +1235,12 @@ function stepChecklist(state,delta){
 }
 function popLabel(state){
   if(state.mode==='add')return L('Taş ekle','Add milestone');
-  const item=R.BY_ID[state.id];if(item)return T(item.label);
+  const item=R.itemFor(state.id);if(item)return milestoneLabel(state.id,state.draft||cache.get(state.ref)?.[state.id],false);
   return (state.lane.road.milestones.find(m=>m.id===state.id)||{}).label||'';
 }
 const STAGE_DATES=new Set(['exFactory','loading','handover','arrival','retail','inStore']);
 function infoHtml(state){
-  const item=R.BY_ID[state.id],lane=state.lane,m=lane.road.milestones.find(x=>x.id===state.id)||null;
+  const item=R.itemFor(state.id),lane=state.lane,m=lane.road.milestones.find(x=>x.id===state.id)||null;
   if(!item&&m&&m.source==='checklist')return checklistInfoHtml(state,m);
   const period=lane.road.periods.find(p=>p.id===state.id)||null;
   const lines=[];
@@ -1247,7 +1250,6 @@ function infoHtml(state){
   }
   else if(m){
     if(m.interval)lines.push(L('Başlangıç','Start')+' '+fmt(m.interval.from)+' · '+m.interval.elapsed+' '+dayUnit());
-    if(m.source==='manual'&&m.status==='failed')lines.push(R.statusLabel(m.id,'failed',lang()));
     lines.push([statusText(m),m.date?fmt(m.date):''].filter(Boolean).join(' · '));
     if(m.id==='retail')lines.push(L('Retail tarihi hedeftir. Antrepo girişi Retail’e aktarımı doğrulamaz.','Retail is a target date. Warehouse entry does not confirm transfer to Retail.'));
     if(m.id==='inStore')lines.push(L('MB, mağaza girişi için bütçelenen tarihtir.','MB is the budgeted date for store entry.'));
@@ -1261,22 +1263,27 @@ function infoHtml(state){
   const evidence=evidenceText(item,lane);if(evidence)lines.push(evidence);
   const stamp=stampText((cache.get(state.ref)||{})[state.id]);if(stamp)lines.push(stamp);
   const reason=orders?L('Siparişler yol görünümü salt okunurdur.','The Orders road view is read-only.'):item&&item.editable?readOnlyReason(lane):L('Sistem tarihi: CP satırından gelir, burada değiştirilmez.','System date: it comes from the CP row and is not changed here.');
-  return `<div class="cpRoadPopHead"><b>${esc(item?T(item.label):state.id)}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
+  return `<div class="cpRoadPopHead"><b>${esc(milestoneLabel(state.id,m,false))}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
     lines.filter(Boolean).map(text=>`<span class="cpRoadPopLine">${esc(text)}</span>`).join('')+(reason?`<small class="cpRoadPopHint">${esc(reason)}</small>`:'')+lostButton(state);
 }
 /* Kayıp zaman: süreç seçimi yoldaki taşlardan (diğer olayda kullanıcının adı); kayıtlı süreç yolda yoksa da listede kalır. */
 function processOptions(lane,selected){
   const ids=[];
-  for(const m of lane.road.milestones){const item=R.BY_ID[m.id];if(item&&item.type!=='period'&&!ids.includes(m.id))ids.push(m.id);}
-  if(selected&&R.BY_ID[selected]&&!ids.includes(selected))ids.push(selected);
+  for(const m of lane.road.milestones){const item=R.itemFor(m.id);if(item&&item.type!=='period'&&!ids.includes(m.id))ids.push(m.id);}
+  if(selected&&R.itemFor(selected)&&!ids.includes(selected))ids.push(selected);
   return `<option value="">${esc(L('Genel (sürece bağlı değil)','General (no process)'))}</option>`+
     ids.map(id=>`<option value="${esc(id)}"${id===selected?' selected':''}>${esc(processName(lane,id,false))}</option>`).join('');
 }
-function freeLost(lane){const entries=cache.get(lane.ref)||{};return R.LOST_IDS.find(id=>!entries[id])||'';}
-// Taşın kutusundan bu sürece bağlı kayıp zaman açılır (sipariş başına en çok 5).
+function freeLost(lane){
+  const entries=cache.get(lane.ref)||{};
+  let n=1;
+  while(entries['lost'+n])n++;
+  return 'lost'+n;
+}
+// Taşın kutusundan bu sürece bağlı kayıp zaman açılır.
 function lostButton(state){
-  const item=R.BY_ID[state.id];
-  if(!item||item.type==='period'||!laneEditable(state.lane)||!freeLost(state.lane))return '';
+  const item=R.itemFor(state.id);
+  if(!item||item.type==='period'||!laneEditable(state.lane))return '';
   return `<div class="cpRoadPopChips"><button type="button" class="tbtn" data-pop-lost${state.saving?' disabled':''}>${esc('+ '+L('Kayıp zaman','Lost time'))}</button></div>`;
 }
 /* Önerilen aralık: hedeften sonra gerçekleştiyse hedefin ertesi günü → gerçekleşen gün (gecikme kadar);
@@ -1303,27 +1310,70 @@ async function openLost(){
     if(pop!==state)return;
   }
   const id=freeLost(lane);
-  if(!id){toast(L('Bu siparişte 5 kayıp zaman aralığı dolu.','This order already has 5 lost-time ranges.'));return;}
   const m=lane.road.milestones.find(x=>x.id===process)||null,range=lostRange(m,todayIso());
   const next=newState(lane,'edit',id,null,state.trigger||null);
-  next.draft=rawOf(null);Object.assign(next.draft,{date:range.from,until:range.to,process});next.dirty=true;
+  next.added=true;next.draft=rawOf(null);Object.assign(next.draft,{date:range.from,until:range.to,process});next.dirty=true;
   showPop(next);
   next.el.querySelector('input[type="date"][data-f="until"]')?.focus?.();
 }
+// Kişisel listede yalnız etiket adları saklanır. Siparişteki olay kendi adını taşır.
+function savedLabels(){
+  let labels;
+  try{labels=JSON.parse(readStore(LABELS_KEY));}catch(_){return [];}
+  return Array.isArray(labels)?labels.filter(name=>typeof name==='string'&&clean(name)&&name.length<=R.LIMITS.label):[];
+}
+function changeLabels(state,remove){
+  const input=state.el.querySelector('[data-new-label]'),name=clean(input.value);
+  let labels=savedLabels();
+  if(remove==null){
+    if(!name){input.focus();return;}
+    const key=R.labelKey(name);
+    if(labels.some(value=>R.labelKey(value)===key)||R.CATALOG.some(item=>[item.label,item.short].some(pair=>[pair.tr,pair.en].some(value=>R.labelKey(value)===key)))){
+      toast(L('Bu etiket zaten var.','This label already exists.'));input.select();return;
+    }
+    labels.push(name);
+  }else labels=labels.filter(value=>value!==remove);
+  try{root.BLStorage.setItem(LABELS_KEY,JSON.stringify(labels));}
+  catch(_){toast(L('Etiket listesi kaydedilemedi.','Could not save your labels.'));return;}
+  state.newLabel=remove==null?'':input.value;
+  renderPop();
+  const added=remove==null&&[...state.el.querySelectorAll('[data-label-name]')].find(el=>el.dataset.labelName===name);
+  (added||state.el.querySelector('[data-new-label]')).focus();
+}
 function addHtml(state){
-  const entries=cache.get(state.ref)||{};
-  const items=R.CATALOG.filter(item=>item.editable&&!item.custom&&!item.lost&&!entries[item.id]);
-  const custom=R.CUSTOM_IDS.find(id=>!entries[id]),lost=R.LOST_IDS.find(id=>!entries[id]);
-  const chips=items.map(item=>`<button type="button" class="tbtn" data-pop-add="${item.id}">${esc(T(item.short))}</button>`).join('')+
-    (custom?`<button type="button" class="tbtn" data-pop-add="${custom}">${esc(L('Diğer olay','Other event'))}</button>`:'')+
-    (lost?`<button type="button" class="tbtn" data-pop-add="${lost}">${esc(L('Kayıp zaman','Lost time'))}</button>`:'');
+  const entries=state.entries;
+  if(!entries)return `<small role="status">${esc(L('Taşlar yükleniyor…','Loading milestones…'))}</small>`;
+  const items=R.CATALOG.filter(item=>item.editable&&!item.custom&&!item.lost);
+  const choicesFor=R.additions(entries,state.lane.road.milestones);
+  const custom=choicesFor.nextCustomId(),lost=freeLost(state.lane);
+  const chips=items.map(item=>{
+    const id=choicesFor.nextId(item.id);
+    return `<button type="button" class="tbtn" data-pop-add="${id}">${esc(milestoneLabel(id,null,true))}</button>`;
+  }).join('')+
+    `<button type="button" class="tbtn" data-pop-add="${custom}">${esc(L('Diğer olay','Other event'))}</button>`+
+    `<button type="button" class="tbtn" data-pop-add="${lost}">${esc(L('Kayıp zaman','Lost time'))}</button>`;
+  const labels=new Set(savedLabels()),names=new Map([...labels].map(label=>[R.labelKey(label),label]));
+  for(const entry of Object.values(entries)){
+    if(entry.label&&!names.has(R.labelKey(entry.label)))names.set(R.labelKey(entry.label),entry.label);
+  }
+  const choices=[...names.values()].map(label=>{
+    const id=choicesFor.nextCustomId(label);
+    const title=L('Etiketlerimden kaldır','Remove from my labels')+' · '+label;
+    const remove=labels.has(label)?`<button type="button" class="cpRoadPopX" data-label-remove="${esc(label)}" title="${esc(title)}" aria-label="${esc(title)}">×</button>`:'';
+    return `<span class="cpRoadNamed"><button type="button" class="tbtn" data-pop-add="${id}" data-label-name="${esc(label)}">${esc(milestoneLabel(id,{label},true))}</button>${remove}</span>`;
+  }).join('');
+  const placeholder=L('Yeni etiket adı','New label name');
   return `<div class="cpRoadPopHead"><b>${esc(L('Taş ekle','Add milestone'))} · ${esc(fmt(R.fromOrdinal(state.at)))}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
-    (chips?`<div class="cpRoadPopChips">${chips}</div>`:`<small class="cpRoadPopHint">${esc(L('Bu siparişin tüm taşları girilmiş; düzenlemek için taşa tıkla.','Every milestone of this order is entered; click a milestone to edit it.'))}</small>`);
+    `<div class="cpRoadPopChips">${chips}</div>`+
+    `<b>${esc(L('Özel etiketler','Custom labels'))}</b>`+
+    (choices?`<div class="cpRoadPopChips">${choices}</div>`:'')+
+    `<div class="cpRoadPopHead"><input type="text" data-new-label maxlength="${R.LIMITS.label}" value="${esc(state.newLabel||'')}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}"><button type="button" class="tbtn" data-label-save>${esc(L('+ Etiket ekle','+ Add label'))}</button></div>`+
+    `<small class="cpRoadPopHint">${esc(L('Etiketleriniz diğer siparişlerde de kullanılabilir. Etiketi kaldırmak mevcut adımları silmez.','Use your labels across orders. Removing a label keeps existing steps.'))}</small>`;
 }
 function renderPop(){
   const state=pop;if(!state)return;
   const el=state.el,focused=doc.activeElement&&el.contains(doc.activeElement)?doc.activeElement:null;
-  const focusKey=focused?(focused.dataset.f&&!focused.classList.contains('dateKeyboardInput')?'[data-f="'+focused.dataset.f+'"]':focused.dataset.popStatus?'[data-pop-status="'+focused.dataset.popStatus+'"]':''):'';
+  const focusKey=focused?.matches('[data-new-label]')?'[data-new-label]':focused?(focused.dataset.f&&!focused.classList.contains('dateKeyboardInput')?'[data-f="'+focused.dataset.f+'"]':focused.dataset.popStatus?'[data-pop-status="'+focused.dataset.popStatus+'"]':''):'';
   if(state.mode==='edit')captureDraft();
   el.setAttribute('aria-label',popLabel(state));
   el.innerHTML=state.mode==='add'?addHtml(state):state.mode==='info'?infoHtml(state):editHtml(state);
@@ -1352,10 +1402,11 @@ function showPop(state){
   state.el=el;pop=state;
   el.addEventListener('click',onPopClick);
   const onField=event=>{
+    if(event.target.matches('[data-new-label]'))state.newLabel=event.target.value;
     if(pop!==state||!event.target.closest?.('[data-f]'))return;
     state.dirty=true;
     const input=event.target;
-    if(input.type!=='date'||R.BY_ID[state.id].type==='period')return;
+    if(input.type!=='date'||R.itemFor(state.id).type==='period')return;
     const key=input.dataset.f;
     if(key!=='date'&&key!=='start')return;
     const d=state.draft;
@@ -1367,6 +1418,7 @@ function showPop(state){
   el.addEventListener('change',onField);
   el.addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();state.returnFocus=true;closePop(true);return;}
+    if(event.key==='Enter'&&event.target.matches('[data-new-label]')){event.preventDefault();changeLabels(state);return;}
     if(event.key==='Enter'&&state.mode==='edit'&&event.target.matches?.('input')){
       // Tarih alanının GG.AA.YY kopyası Enter'da değeri işler; kayıt bir sonraki adımda okunur.
       event.preventDefault();root.setTimeout(()=>{if(pop===state)void savePop();},0);
@@ -1403,7 +1455,7 @@ async function baseFor(state){
 }
 /* preset: sürüklemeden {field, at} — kutu o tarihle (kaydedilmemiş) açılır. */
 async function openPop(ref,id,preset,trigger){
-  const lane=lanesByRef.get(String(ref)),item=R.BY_ID[id];
+  const lane=lanesByRef.get(String(ref)),item=R.itemFor(id);
   if(!lane)return;
   if(!item){if(lane.road.milestones.some(m=>m.id===id&&m.source==='checklist')){if(colsPop)closeCols(false);showPop(newState(lane,'info',id,null,trigger||null));}return;}
   const editable=item.editable&&laneEditable(lane);
@@ -1420,17 +1472,42 @@ async function openPop(ref,id,preset,trigger){
   }
   showPop(state);
 }
-function openAdd(ref,at,trigger){
+async function openAdd(ref,at,trigger){
   const lane=lanesByRef.get(String(ref));if(!lane||!laneEditable(lane)||at==null)return;
-  showPop(newState(lane,'add',null,at,trigger));
+  const state=newState(lane,'add',null,at,trigger);
+  state.entries=cache.get(lane.ref);
+  showPop(state);
+  if(!state.entries){
+    try{state.entries=await readOne(lane);}
+    catch(_){
+      if(pop===state){closePop(true);toast(L('Güncel kayıt okunamadı.','The current record could not be read.'));}
+      return;
+    }
+    if(pop===state&&state.mode==='add'){
+      renderPop();
+      state.el.querySelector('[data-pop-add]')?.focus();
+    }
+  }
 }
-async function chooseAdd(id){
+function nextChoice(state,choice,label){
+  const entries=cache.get(state.ref)||state.entries;
+  if(choice.lost)return freeLost(state.lane);
+  const choices=R.additions(entries,state.lane.road.milestones);
+  return choice.custom?choices.nextCustomId(label):choices.nextId(choice.baseId||choice.id);
+}
+async function chooseAdd(id,label){
   const state=pop;if(!state||state.mode!=='add')return;
-  const item=R.BY_ID[id];if(!item||!item.editable)return;
-  state.id=id;
-  try{state.base=await baseFor(state);}catch(_){state.base=null;}
-  if(pop!==state)return;
-  state.mode='edit';state.draft=rawOf(state.base);
+  const choice=R.itemFor(id);if(!choice?.editable)return;
+  if(!cache.has(state.ref)){
+    try{await readOne(state.lane);}catch(_){toast(L('Güncel kayıt okunamadı.','The current record could not be read.'));return;}
+    if(pop!==state||state.mode!=='add')return;
+  }
+  // Yenileme menü açıldıktan sonra gelmiş olabilir. Dolu bir kayıtla düzenlemeye başlama.
+  state.id=nextChoice(state,choice,label);
+  const item=R.itemFor(state.id);
+  if(!item){toast(L('Bu etiket için yeni sıra numarası ayrılamadı.','No further number is available for this label.'));return;}
+  state.mode='edit';state.draft=rawOf(null);state.added=true;
+  if(item.custom)state.draft.label=label||'';
   const process=item.type==='approval'||item.type==='inspection'||item.custom;
   state.draft[process?'start':'date']=R.fromOrdinal(state.at);state.dirty=true;
   renderPop();
@@ -1445,7 +1522,12 @@ function onPopClick(event){
   const state=pop;if(!state)return;
   const target=event.target;
   if(target.closest('[data-pop-close]')){state.returnFocus=true;closePop(true);return;}
-  const add=target.closest('[data-pop-add]');if(add){void chooseAdd(add.dataset.popAdd);return;}
+  if(state.mode==='add'){
+    const add=target.closest('[data-pop-add]'),remove=target.closest('[data-label-remove]');
+    if(add)void chooseAdd(add.dataset.popAdd,add.dataset.labelName);
+    else if(remove||target.closest('[data-label-save]'))changeLabels(state,remove?.dataset.labelRemove);
+    return;
+  }
   const step=target.closest('[data-pop-chk-step]');if(step){stepChecklist(state,Number(step.dataset.popChkStep));return;}
   if(target.closest('[data-pop-lost]')){if(!state.saving)void openLost();return;}
   if(state.mode!=='edit'||state.saving)return;
@@ -1465,9 +1547,9 @@ function onPopClick(event){
       input.value=d[key]=iso;
       root.syncEnhancedDateDisplay?.(input);
     };
-    if(value==='done'){
+    if(value==='done'||value==='failed'){
       if(!d.date)setDate('date',todayIso());
-      if(d.status!=='failed')d.status='done';
+      d.status=value;
     }else{
       if(!d.start)setDate('start',todayIso());
       if(d.date)setDate('date','');
@@ -1477,9 +1559,17 @@ function onPopClick(event){
     syncProcessButtons(state);
   }
 }
+function retryAdd(state){
+  state.id=nextChoice(state,R.itemFor(state.id),state.draft.label);
+  state.message=L('Bu adım başka bir kullanıcı tarafından eklendi. Yeni adımı kontrol edip kaydedin.','Someone else added this step. Review the new step and save again.');
+  state.tone='warn';schedule();
+}
 async function savePop(){
   const state=pop;if(!state||state.mode!=='edit'||state.saving)return;
   captureDraft();
+  if(state.added&&R.itemFor(state.id).custom&&state.draft.label&&cache.has(state.ref)){
+    state.id=R.additions(cache.get(state.ref)).nextCustomId(state.draft.label);
+  }
   const next=cleanRaw(state.draft),check=R.validateEntry(state.id,next),base=state.base||null;
   if(!check.ok){state.message=check.errors.map(T).join(' ');state.tone='late';renderPop();return;}
   if(JSON.stringify(check.value)===contentOf(state.id,base)){state.dirty=false;state.returnFocus=true;closePop(true);return;}
@@ -1493,7 +1583,7 @@ async function savePop(){
     const applied=(data.applied||[])[0],conflict=(data.conflicts||[])[0];
     if(conflict){
       cache.set(state.ref,R.normalizeEntries(conflict.current));
-      // Kullanıcı güncel kaydı gördü: ikinci Kaydet bilinçli olarak onun üzerine yazar.
+      if(state.added){retryAdd(state);return;}
       const current=(cache.get(state.ref)||{})[state.id]||null;
       state.base=current;
       const summary=current?[R.statusLabel(state.id,current.status||R.processStatus(current),lang()),current.start&&fmt(current.start),fmt(current.date),current.target&&fmt(current.target),current.note,current.byName].filter(value=>value&&value!=='—').join(' · '):L('kayıt silindi','record removed');

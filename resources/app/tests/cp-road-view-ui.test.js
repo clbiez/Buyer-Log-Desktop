@@ -21,7 +21,7 @@ test('Road view is a lazy third CP view next to Table and Report, with TR/EN lab
   assert.doesNotMatch(html, /<link[^>]+cp-road\.css/);
   assert.equal((html.match(/<template data-bl-style="cp-road\.css"/g) || []).length, 1);
   // Saf motor görünümden ÖNCE gelir; stil yalnız özellikle yüklenir.
-  assert.match(perf, /cpRoad:\['cp-road-engine\.js\?rev=3','cp-road-view\.js\?rev=3'\]/);
+  assert.match(perf, /cpRoad:\['cp-road-engine\.js\?rev=4','cp-road-view\.js\?rev=4'\]/);
   assert.match(perf, /cpRoad:\['cp-road\.css'\]/);
 });
 
@@ -213,6 +213,9 @@ test('right column is the CP table Status; the order summary is the user\'s choi
   assert.match(app, /columns:\(\)=>roadColumns\('cp'\),\s*fieldText:\(row,key\)=>roadFieldText\('cp',row,key\)/);
   assert.match(app, /columns:\(\)=>roadColumns\('orders'\),fieldText:\(row,key\)=>roadFieldText\('orders',row,key\)/);
   assert.match(view, /const DEFAULT_SUMMARY=Object\.freeze\(\['C\.Code','Colour','Country','Manufacturer','Ex-factory','Retail Date'\]\),MAX_SUMMARY=8;/);
+  assert.match(view,/root\.BLStorage\.setItem\(LABELS_KEY,JSON\.stringify\(labels\)\)/);
+  assert.equal(read('public/user-storage.js').split("'buyerlog.cpRoadLabels.'").length,3);
+  assert.match(read('server/lib/user-preferences.js'),/'buyerlog\.cpRoadLabels\.'/);
   assert.match(read('public/user-storage.js'), /'buyerlog\.cpRoadFields\.'/);
 });
 
@@ -294,14 +297,14 @@ test('lost time: red range on the road, added from any milestone or the add choo
   assert.match(view, /<select data-f="process"\$\{dis\}>\$\{processOptions\(lane,d\.process\)\}<\/select>/);
   assert.match(view, /L\('Genel \(sürece bağlı değil\)','General \(no process\)'\)/);
   assert.match(view, /L\('Gerekçe \(ör\. numune geç geldi\)','Reason \(e\.g\. sample arrived late\)'\)/);
-  assert.match(view, /function lostButton\(state\)\{\n  const item=R\.BY_ID\[state\.id\];\n  if\(!item\|\|item\.type==='period'\|\|!laneEditable\(state\.lane\)\|\|!freeLost\(state\.lane\)\)return '';/);
+  assert.match(view, /function lostButton\(state\)\{\n  const item=R\.itemFor\(state\.id\);\n  if\(!item\|\|item\.type==='period'\|\|!laneEditable\(state\.lane\)\)return '';/);
   assert.match(view, /lines\.filter\(Boolean\)\.map\(text=>`<span class="cpRoadPopLine">\$\{esc\(text\)\}<\/span>`\)\.join\(''\)\+\(reason\?`<small class="cpRoadPopHint">\$\{esc\(reason\)\}<\/small>`:''\)\+lostButton\(state\);/);
   assert.match(view, /if\(target&&date&&date>target\)return \{from:R\.addDays\(target,1\),to:date\};/);
   // Yazılmış değer sorulmadan atılmaz.
   assert.match(view, /async function openLost\(\)\{\n  const state=pop;if\(!state\)return;\n[^\n]*\n  if\(state\.dirty\)\{closePop\(false\);return;\}/);
   // Boş kimlik kayıt okunduktan sonra seçilir (dolu aralığın üzerine yazılmaz).
   assert.match(view, /if\(!cache\.has\(lane\.ref\)\)\{\n    try\{await readOne\(lane\);\}[^\n]*\n    if\(pop!==state\)return;\n  \}\n  const id=freeLost\(lane\);/);
-  assert.match(view, /\(lost\?`<button type="button" class="tbtn" data-pop-add="\$\{lost\}">\$\{esc\(L\('Kayıp zaman','Lost time'\)\)\}<\/button>`:''\)/);
+  assert.match(view, /`<button type="button" class="tbtn" data-pop-add="\$\{lost\}">\$\{esc\(L\('Kayıp zaman','Lost time'\)\)\}<\/button>`/);
   assert.match(view, /item\('lost','is-lost',L\('Kayıp zaman','Lost time'\)\)/);
   assert.match(css, /\.cpRoadPeriod\.is-lost\{top:23px;height:8px\}/);
   assert.match(ui, /\.cpRoadPeriod\.is-lost,html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-lost i \{background:var\(--ui-danger\) !important/);
@@ -362,7 +365,7 @@ test('legend filters match individual road features, including parallel work, pe
     ['production','post','exf','mb','retail','done','target','elapsed','next']);
   assert.deepEqual(keys({originalExFactory:past}), ['original']);
   assert.deepEqual(keys({loading:past}), ['exf','warn','target']);
-  assert.deepEqual(keys({}, {inspection:{date:past,status:'failed'}}), ['late']);
+  assert.deepEqual(keys({}, {inspection:{date:past,status:'failed'}}), ['failed','late']);
   assert.deepEqual(keys({}, {custom1:{label:'Demo',start:past}}), ['start','elapsed']);
   assert.deepEqual(keys({}, {artwork:{start:past,status:'open',target:future}}), ['warn','target','elapsed','next']);
   assert.deepEqual(keys({}, {ld:{date:today,status:'done',target:past}}), ['done','late']);
@@ -391,10 +394,10 @@ function processView(lang) {
 }
 
 test('Road process labels are shared by approvals, inspections and Other events in both languages', () => {
-  for (const [lang, labels] of [['tr',['Başlangıç','Devam Etmekte','Bitiş']],['en',['Start','In progress','End']]]) {
+  for (const [lang, labels] of [['tr',['Başlangıç','Devam Etmekte','Bitiş','Reddedildi']],['en',['Start','In progress','End','Rejected']]]) {
     const {edit,track} = processView(lang);
-    for (const id of ['fabric','inspection','custom1','production','dummyPo']) {
-      for (const [i,draft] of [{start:'2026-08-24'},{start:'2026-08-24',status:'open'},{date:'2026-12-01'}].entries()) {
+    for (const id of ['fabric','inspection','custom1','production','dummyPo','pps_2','custom4_2']) {
+      for (const [i,draft] of [{start:'2026-08-24'},{start:'2026-08-24',status:'open'},{date:'2026-12-01'},{date:'2026-12-01',status:'failed'}].entries()) {
         const chips = [...edit(id,draft).matchAll(/data-pop-status="\w+" aria-pressed="(\w+)"[^>]*>([^<]+)/g)];
         assert.deepEqual(chips.map(c=>c[2]),labels,id);
         assert.equal(chips.find(c=>c[1]==='true')?.[2],labels[i]);
@@ -402,7 +405,7 @@ test('Road process labels are shared by approvals, inspections and Other events 
     }
     assert.doesNotMatch(edit('closure',{}),/data-pop-status/);
     const text = [...track().matchAll(/data-road-process="(\w+)".*?aria-label="([^"]*)"/g)];
-    for (const [,id,label] of text) assert.ok(label.includes(' · '+labels[{custom1:0,pps:1,fabric:2,inspection:2}[id]]+' · '),label);
+    for (const [,id,label] of text) assert.ok(label.includes(' · '+labels[{custom1:0,pps:1,fabric:2,inspection:3}[id]]+' · '),label);
   }
 });
 

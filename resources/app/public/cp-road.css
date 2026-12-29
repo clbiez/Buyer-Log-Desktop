@@ -136,7 +136,9 @@
 .cpRoadRange::after{right:0}
 
 /* Bağımsız süreler ana yolla aynı x koordinatlarını ve etiket düzenini kullanır. */
-.cpRoadPop:has(.cpRoadPopDates.is-process){width:402px;max-height:calc(100vh - 16px);overflow:auto}
+.cpRoadNamed{display:inline-flex;align-items:center;max-width:100%}
+.cpRoadNamed .tbtn{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.cpRoadPop:has([data-new-label]),.cpRoadPop:has(.cpRoadPopDates.is-process){width:402px;max-height:calc(100vh - 16px);overflow:auto}
 .cpRoadPopDates.is-process{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:400px){.cpRoadPopDates.is-process{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cpRoadInterval{min-width:0;margin-top:4px}

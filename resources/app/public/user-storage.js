@@ -27,7 +27,7 @@
     // v2026-11-15 — tablo içi Rapor görünümü tercihi tablo ve kullanıcı başınadır.
     'buyerlog.tableReportMode.',
     // v2026-12-18 — CP Yol görünümü açık/kapalı, yakınlık ve (2026-12-19) sipariş özeti alanları kullanıcı başınadır (taşlar ortak veridir, burada değil).
-    'buyerlog.cpRoadMode.','buyerlog.cpRoadZoom.','buyerlog.cpRoadFields.',
+    'buyerlog.cpRoadMode.','buyerlog.cpRoadZoom.','buyerlog.cpRoadFields.','buyerlog.cpRoadLabels.',
     'buyerlog.ordersRoadMode.','buyerlog.ordersRoadZoom.','buyerlog.ordersRoadFields.',
     // v2026-11-19 — Siparişler okuma modeli pilot anahtarı kullanıcı başınadır (#1076).
     'bl.ordersReadModel.',
@@ -160,6 +160,7 @@
     'buyerlog.horizonFieldPairs.', // v2026-10-30 — kişisel ASAS ⇄ IAS alan eşleme hafızası
     'bl.presentationStudio.', // v2026-11-25 — kişisel sunumlar (yalnız düzen; Koleksiyon verisi değil) ve şablonlar
     'lcw.copyColumns.', // v2026-11-26 — kopyalama sütun profili ve hassas sütun tercihi (yalnız sütun anahtarları)
+    'buyerlog.cpRoadLabels.',
     'bl.rowPins.v1.', // v2026-12-12 — kişisel satır sabitlemeleri (yalnız satır anahtarları; iş verisi değil)
     'bl.orderChecklists.v1.' // v2026-12-16 — kişisel sipariş checklist'leri (tanım + satır anahtarı başına tamamlanan aşama)
   ];

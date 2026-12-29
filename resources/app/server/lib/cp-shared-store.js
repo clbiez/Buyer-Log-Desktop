@@ -28,7 +28,7 @@ const FIELDS = Object.freeze({
   milestones: 'milestonemap',
 });
 // Kilometre taşı kimlikleri (alt alanlar) tek kaynaktan: CP Yol motoru.
-const MILESTONE_IDS = require('../../public/cp-road-engine').MANUAL_IDS;
+const { isManualId } = require('../../public/cp-road-engine');
 
 let deltaStore = null;
 
@@ -136,7 +136,7 @@ function subfieldsFromOrderPatch(patch) {
      eşin aynı siparişte başka bir taşa yazdığı değer ezilmez. */
   const milestones = patch && patch.milestones;
   if (milestones && typeof milestones === 'object' && !Array.isArray(milestones)) {
-    const list = MILESTONE_IDS.filter(id => own(milestones, id));
+    const list = Object.keys(milestones).filter(isManualId).sort();
     if (list.length) out.milestones = list;
   }
   return Object.keys(out).length ? out : null;
