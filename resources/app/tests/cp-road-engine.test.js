@@ -40,8 +40,9 @@ test('validateEntry: dates, status per type, period and custom label rules', () 
   assert.equal(R.validateEntry('fit', { status: 'done' }).errors[0].code, 'MILESTONE_DATE_REQUIRED');
   assert.equal(R.validateEntry('inspection', { status: 'failed' }).errors[0].code, 'MILESTONE_DATE_REQUIRED');
   assert.deepEqual(R.validateEntry('fit', { status: 'open', note: 'Bel 1 cm dar' }).value, { status: 'open', note: 'Bel 1 cm dar' });
-  // Olay tipinde "reddedildi" yoktur.
-  assert.equal(R.validateEntry('dummyPo', { date: '2026-09-01', status: 'failed' }).errors[0].code, 'MILESTONE_STATUS_INVALID');
+  // Her süreçte ret geçerli, tanımsız durumlar geçersizdir.
+  assert.equal(R.validateEntry('dummyPo', { date: '2026-09-01', status: 'failed' }).ok,true);
+  assert.equal(R.validateEntry('dummyPo', { date: '2026-09-01', status: 'invalid' }).errors[0].code, 'MILESTONE_STATUS_INVALID');
   assert.equal(R.validateEntry('ld', { date: '2026-02-30' }).errors[0].code, 'MILESTONE_DATE_INVALID');
   // Sistem / PLM-yalnız taşlar elle yazılmaz.
   assert.equal(R.validateEntry('exFactory', { date: '2026-10-01' }).errors[0].code, 'MILESTONE_UNKNOWN');
@@ -392,7 +393,7 @@ test('isoDate is timezone-free and rejects impossible dates', () => {
   assert.equal(R.addDays('2026-12-31', 1), '2027-01-01');
 });
 
-test('lost time: red date ranges, at most five per order, optionally tied to a process', () => {
+test('lost time: red date ranges, original five identifiers preserved, optionally tied to a process', () => {
   assert.deepEqual([...R.LOST_IDS], ['lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
   for (const id of R.LOST_IDS) {
     const item = R.BY_ID[id];
@@ -497,4 +498,52 @@ test('parallel processes have independent elapsed, forecast and actual times; no
   assert.equal(closed.status,'done');
   assert.equal(at(build({start,date:start,status:'failed'})).interval.elapsed,0);
   assert.equal(at(build({start:'2026-12-13'})).interval.elapsed,0);
+});
+
+test('numbered road steps keep independent identities without copying PLM or original dates', () => {
+  const entries = {pps:{start:'2026-12-01',date:'2026-12-02',status:'failed',note:'Ink'}};
+  assert.equal(R.additions(entries).nextId('pps'),'pps_2');
+  entries.pps_2 = {start:'2026-12-03'};
+  assert.equal(R.additions(entries).nextId('pps'),'pps_3');
+  assert.equal(R.entryLabel('pps_2',entries.pps_2,'en'),'2. PPS');
+  assert.equal(R.entryLabel('pps_2',entries.pps_2,'tr'),'2. PPS');
+  const build = () => R.buildRoad({today:'2026-12-05',entries,plm:{pps:{state:'approved',date:'2026-12-01'}},template:{items:{}}});
+  const road = build();
+  assert.deepEqual(road.summary.failed,['pps']);
+  assert.deepEqual(road.milestones.map(m=>[m.id,m.date,m.note]),[['pps','2026-12-02','Ink'],['pps_2','','']]);
+  delete entries.pps;
+  assert.equal(R.additions(entries).nextId('pps'),'pps_3');
+  assert.equal(build().milestones.find(m=>m.id==='pps_2').status,'open');
+  for(const id of ['opd_2','soff_2','pps_1','pps_02','pps_2_2','custom0','__proto__','constructor','toString','lost1_2','pps_2"']){
+    assert.equal(R.validateEntry(id,{start:'2026-12-01'}).ok,false,id);
+  }
+});
+
+test('custom labels beyond three can repeat, be rejected and link to lost time',()=>{
+  const start='2026-12-01',date='2026-12-04',label='AOP CAD';
+  const entries={custom1:{start,label:'A'},custom2:{start,label:'B'},custom3:{start,label:'C'}};
+  assert.equal(R.additions(entries).nextCustomId(label),'custom4');
+  entries.custom4={start,label};
+  assert.equal(R.additions(entries).nextCustomId('  aop   cad '),'custom4_2');
+  entries.custom4_2={start,date,label,status:'failed'};
+  entries.lost6={date:start,until:date,process:'custom4_2'};
+  const road=R.buildRoad({entries,today:date,template:{items:{}}});
+  assert.equal(R.entryLabel('custom4_2',entries.custom4_2,'tr'),'2. AOP CAD');
+  assert.deepEqual(road.summary.failed,['custom4_2']);
+  assert.equal(road.periods[0].process,'custom4_2');
+  assert.equal(R.statusLabel('custom4_2','failed','en'),'Rejected');
+  assert.equal(R.statusLabel('inspection','failed','tr'),'Reddedildi');
+  assert.equal(R.validateEntry('custom4',{start,label,status:'failed'}).ok,false);
+});
+
+test('numbering respects PLM evidence, deleted links and every factory closure',()=>{
+  const choices=R.additions({lost1:{process:'fabric_2'}},[{id:'pps',source:'plm'},{id:'ld',source:'template'}]);
+  assert.equal(choices.nextId('pps'),'pps_2');
+  assert.equal(choices.nextId('ld'),'ld');
+  assert.equal(choices.nextId('fabric'),'fabric_3');
+  const periods=R.buildRoad({entries:{
+    closure:{date:'2026-11-01',until:'2026-11-02'},
+    closure_2:{date:'2026-11-04',until:'2026-11-05'}
+  }}).periods;
+  assert.equal(R.measureDays('2026-11-01','2026-11-05',()=>false,periods,true).off,4);
 });

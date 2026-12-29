@@ -201,7 +201,7 @@
     plmSeasonFunnel:['plm-season-funnel-engine.js?rev=1','plm-season-funnel.js?rev=1'],
     /* CP Yol görünümü: yalnız CP görünüm menüsünden açılınca ya da kayıtlı mod açıkken
        CP çizilirken yüklenir. Saf motor görünümden ÖNCE gelir. */
-    cpRoad:['cp-road-engine.js?rev=3','cp-road-view.js?rev=3'],
+    cpRoad:['cp-road-engine.js?rev=4','cp-road-view.js?rev=4'],
     /* İçe aktarmada PLM lisans çözümü: yalnız PLM içe aktarma/senkron
        sırasında yüklenir. */
     plmLicense:['plm-license-resolver.js?rev=1'],

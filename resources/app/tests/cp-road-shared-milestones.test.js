@@ -212,11 +212,11 @@ test('kayıp zaman ortak kayıtta ayrı taş alt alanıdır; eski sürümün tan
   assert.throws(() => db.patchCpMilestones([{ ...line, changes: { lost2: { base: null, next: { date: '2026-11-02', until: '2026-11-03', process: 'closure' } } } }]), error => error.code === 'VALIDATION_ERROR');
   // Sonradan eklenecek bir kimlik (bu sürüm tanımaz) kayıtta durur; başka taşın yazımı onu silmez.
   const key = first.applied[0].key, ov = db.loadOverrides();
-  ov.milestonemap[key].lost9 = { date: '2026-12-01', until: '2026-12-02' };
+  ov.milestonemap[key].futureRange9 = { date: '2026-12-01', until: '2026-12-02' };
   db.saveOverrides(ov);
   db.patchCpMilestones([{ ...line, changes: { lost1: { base: first.applied[0].milestones.lost1, next: null }, ld: { base: null, next: { date: '2026-11-15', status: 'done' } } } }], { actor: { id: 'u2' } });
   const stored = db.loadOverrides().milestonemap[key];
-  assert.deepEqual(Object.keys(stored).sort(), ['ld', 'lost9']);
+  assert.deepEqual(Object.keys(stored).sort(), ['futureRange9', 'ld']);
   // Alt alan bildirimi ve birleştirme izinli listesi tek kaynaktan (MANUAL_IDS).
   assert.deepStrictEqual(cpStore.subfieldsFromOrderPatch({ milestones: { lost3: {}, ld: null } }), { milestones: ['ld', 'lost3'] });
 });
@@ -235,4 +235,23 @@ test('start-only PPS survives shared storage, rejects stale edits and keeps star
   assert.equal(final.date,'2026-12-09');
   assert.equal(final.target,'2026-12-12');
   assert.equal(save(final,null).applied[0].milestones.pps,undefined);
+});
+
+test('repeated PPS and named events merge as separate fields and deletes survive unrelated writes',async t=>{
+  const sim=await simulation(t),[a,b,c]=sim.devices;
+  const first={start:'2026-12-01',date:'2026-12-02',status:'failed'},second={start:'2026-12-03'},other={label:'AOP CAD',start:'2026-12-06'};
+  assert.deepEqual(cpStore.subfieldsFromOrderPatch({milestones:{pps_2:null,custom4_2:other,opd_2:first,hack_2:first}}).milestones.sort(),['custom4_2','pps_2']);
+  await write(a,'pps',first,'2026-12-18T11:00:00Z','owner');
+  await write(b,'pps_2',second,'2026-12-18T11:00:01Z','other');
+  await write(c,'custom4_2',other,'2026-12-18T11:00:02Z','other');
+  await sim.syncRound();await sim.settle();
+  for(const r of await everywhere(sim))assert.deepEqual(r.milestones,{pps:first,pps_2:second,custom4_2:other});
+  await write(a,'pps_2',null,'2026-12-18T12:00:00Z','owner');
+  await write(b,'pps_3',second,'2026-12-18T12:00:01Z','other');
+  await sim.syncRound();await sim.settle();
+  for(const r of await everywhere(sim)){
+    assert.deepEqual(r.milestones,{pps:first,pps_3:second,custom4_2:other});
+    assert.equal(r.open.length,0);
+  }
+  await sim.assertInvariants();
 });
