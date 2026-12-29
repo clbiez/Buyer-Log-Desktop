@@ -188,3 +188,124 @@ test('sağ tık menüsü yalnız tarih sütununa görünüm seçeneği ekler ve 
     assert.notEqual(Format.modeLabel(mode, 'tr'), Format.modeLabel(mode, 'en'));
   }
 });
+
+const DD = require('../public/date-dimension.js');
+const weeks = [
+  { year: 2026, week: 14, month: 4, monthWeek: 1, start: '2026-03-30' },
+  { year: 2026, week: 18, month: 4, monthWeek: 5, start: '2026-04-27' },
+  { year: 2027, week: 1, month: 1, monthWeek: 1, start: '2026-12-28' },
+];
+
+test('LCW görünümü filtredeki ayı ve hafta yılını kullanır, Global gerçek ayı ve ISO haftayı korur', t => {
+  t.after(() => DD.clearMerchCalendar());
+  DD.setMerchCalendar({ weeks });
+  for (const [iso, globalMonth] of [['2026-03-30', 'MART'], ['2026-05-03', 'MAYIS']]) {
+    assert.equal(DD.bucketKey(iso, 'month'), '2026-04');
+    assert.equal(Format.format(iso, 'lcw-month', 'tr'), 'NİSAN 2026');
+    assert.equal(Format.format(iso, 'lcw-month', 'en'), 'APRIL 2026');
+    assert.equal(Format.format(iso, 'month', 'tr'), globalMonth + ' 2026');
+  }
+  assert.equal(Format.format('31.12.26', 'lcw-month', 'tr'), 'OCAK 2027');
+  assert.equal(Format.format('31.12.26', 'lcw-week', 'tr'), '1. Hafta, 2027');
+  assert.equal(Format.format('2027-01-01', 'lcw-week', 'en'), '1. Week of 2027');
+  assert.equal(Format.format('2027-01-01', 'week', 'en'), '53. Week of 2026');
+  assert.equal(Format.format('2027-01-01', 'date', 'en'), '01.01.27');
+});
+
+test('eksik takvimde dönem uydurulmaz, takvim değişikliği hemen yansır', t => {
+  t.after(() => DD.clearMerchCalendar());
+  DD.clearMerchCalendar();
+  assert.equal(Format.format('2026-03-31', 'lcw-month', 'tr'), '31.03.26');
+  DD.setMerchCalendar({ weeks });
+  assert.equal(Format.format('2026-03-31', 'lcw-month', 'tr'), 'NİSAN 2026');
+  assert.equal(Format.format('2026-05-04', 'lcw-week', 'tr'), '04.05.26');
+  assert.equal(Format.format('TBD', 'lcw-week', 'tr'), 'TBD');
+  DD.setMerchCalendar({ weeks: [{ ...weeks[0], month: 3 }] });
+  assert.equal(Format.format('2026-03-31', 'lcw-month', 'tr'), 'MART 2026');
+});
+
+test('her tablo kendi takvimini saklar, eski tercihler Global kalır ve iki menü aynı seçenekleri sunar', t => {
+  const original = globalThis.BLStorage;
+  t.after(() => { globalThis.BLStorage = original; Format.load(); });
+  let saved = '{"cp":{"OPD":"month"},"orders":{"OPD":"week"}}';
+  globalThis.BLStorage = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
+  Format.load();
+  for (const table of ['cp', 'orders', 'koleksiyon']) {
+    Format.set(table, 'mb', 'lcw-month');
+    Format.set(table, 'retail', 'lcw-week');
+    Format.load();
+    assert.equal(Format.get(table, 'mb'), 'lcw-month');
+    assert.equal(Format.get(table, 'retail'), 'lcw-week');
+    assert.ok(Format.usesMerchCalendar(table));
+    Format.set(table, 'mb', 'date');
+    Format.set(table, 'retail', 'week');
+    assert.equal(Format.usesMerchCalendar(table), false);
+  }
+  assert.equal(Format.get('cp', 'OPD'), 'month');
+  assert.equal(Format.get('orders', 'OPD'), 'week');
+  assert.equal(Format.widestSample('lcw-week', 'en'), Format.widestSample('week', 'en'));
+  assert.equal(Format.widestSample('lcw-month', 'tr'), Format.widestSample('month', 'tr'));
+  for (const source of [APP, SPREADSHEET]) assert.match(source, /api\.menuItems\(/);
+  const items = Format.menuItems('lcw-week', 'tr');
+  assert.deepEqual(items.filter(i => i.heading).map(i => i.heading), ['LCW Merch Calendar', 'Global Calendar']);
+  assert.deepEqual(items.filter(i => i.checked).map(i => i.mode), ['lcw-week']);
+  assert.equal(new Set(items.filter(i => i.mode).map(i => i.ariaLabel)).size, 5);
+});
+
+test('CP ve Siparişler rapor, detay ve Excel çıktılarında seçili iş dönemini metin olarak korur', t => {
+  const { loadAppMainFunctions, extractFunction } = require('./helpers/app-main-functions');
+  const drawer = fs.readFileSync(path.join(ROOT, 'public', 'detail-drawer.js'), 'utf8');
+  const key = 'OPD', row = { OPD: '2026-05-01' };
+  DD.setMerchCalendar({ weeks });
+  t.after(() => { DD.clearMerchCalendar(); Format.load(); });
+  const app = loadAppMainFunctions([
+    'detailTableViewSnapshot', 'isTableDateDisplayColumn', 'tableDateColumnHasCustomFormat',
+    'columnDateFormatMode', 'columnDateText', 'tableCellDisplayText',
+  ], {
+    window: { BLDateDisplayFormat: Format }, appLang: 'tr', coerceDateLoose: Format.toDate,
+    cpLogisticHasDetails: () => false, isDateColType: type => type === 'date',
+    tableViewAllKeys: () => [key], normalizedColumnOrder: () => [key],
+    colmgr: { cp: { hidden: new Set() }, orders: { hidden: new Set() } },
+    COLS_BY_TABLE: { cp: [{ k: key, type: 'date' }], orders: [{ k: key, type: 'date' }] },
+    tableColumnLabel: () => key, tableColumnGroupLabel: () => '', colWidthPx: () => 100,
+    tableViewPresetState: () => 'all', tableViewEffectiveKeys: () => [key],
+  });
+  const excel = new Function('valueOf', ['excelValueOf', 'excelFormatOf'].map(name => extractFunction(drawer, name)).join('\n')
+    + '\nreturn {excelValueOf, excelFormatOf};')((col, record) => col.format(col.value(record), record));
+  Format.set('cp', key, 'lcw-month');
+  Format.set('orders', key, 'month');
+  for (const [table, expected] of [['cp', 'NİSAN 2026'], ['orders', 'MAYIS 2026']]) {
+    const col = app.detailTableViewSnapshot(table).columns[0];
+    assert.equal(col.format(col.value(row), row), expected);
+    assert.equal(excel.excelValueOf(col, row), expected);
+    assert.equal(excel.excelFormatOf(col, row), '@');
+    assert.equal(row.OPD, '2026-05-01');
+  }
+});
+
+test('geç gelen takvim yalnız LCW sütunu olan açık tabloyu yeniler ve açık editörü bekler', t => {
+  const { loadAppMainFunctions } = require('./helpers/app-main-functions');
+  t.after(() => Format.load());
+  let paints = 0, blur;
+  const editor = { matches: () => true, addEventListener: (name, fn) => { assert.equal(name, 'blur'); blur = fn; } };
+  const table = { contains: el => el === editor };
+  const document = { getElementById: () => table, activeElement: editor };
+  const deferred = new Set();
+  const { refreshMerchDateColumns } = loadAppMainFunctions(['refreshMerchDateColumns'], {
+    document, window: { BLDateDisplayFormat: Format }, TABLE_REPORT_TABLE_IDS: { cp: 'cpTable', orders: 'ordersTable' },
+    _tableRangeViews: new Map([[table, { rerender: () => paints++ }]]), _deferredTabRenders: deferred,
+    currentActiveTab: () => 'cp', setTimeout: fn => fn(),
+  });
+  Format.set('cp', 'OPD', 'lcw-week');
+  Format.set('orders', 'OPD', 'lcw-month');
+  refreshMerchDateColumns('orders');
+  assert.ok(deferred.has('orders'));
+  refreshMerchDateColumns('cp');
+  assert.equal(paints, 0);
+  document.activeElement = null;
+  blur();
+  assert.equal(paints, 1);
+  Format.set('cp', 'OPD', 'month');
+  refreshMerchDateColumns('cp');
+  assert.equal(paints, 1);
+});

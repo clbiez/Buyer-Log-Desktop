@@ -140,8 +140,9 @@
     const week=isoWeekNumber(date),weekYear=isoWeekYear(date);
     return {periodYear,month,week,weekYear,monthWeek:null,source:'legacy'};
   }
-  function merchPeriod(date){
-    if(!merch.active)return legacyPeriod(date);
+  // Sütun görünümü yalnız yüklenmiş LCW eşleşmesini kullanır.
+  function mappedMerchPeriod(date){
+    if(!merch.active)return null;
     const hit=merch.byDate.get(toISO(date));
     if(!hit)return null;
     return {periodYear:hit.year,month:hit.month,week:hit.week,weekYear:hit.year,monthWeek:hit.monthWeek,source:'lcw',weekStart:hit.start,weekEnd:hit.end};
@@ -159,7 +160,7 @@
     const date=parseDate(value);if(!date)return invalidDescription();
     const monday=mondayOf(date),sunday=sundayOf(date),dateKey=toISO(date);
     const glbYear=isoWeekYear(date),glbWeek=isoWeekNumber(date);
-    const period=merchPeriod(date);
+    const period=merch.active?mappedMerchPeriod(date):legacyPeriod(date);
     if(!period){
       return {
         ...invalidDescription(),valid:true,businessValid:false,date,monday,sunday,dateKey,
@@ -290,7 +291,7 @@
   return {
     MONTHS_TR,MONTHS_EN,monthNumberName,parseDate,toISO,mondayOf,sundayOf,isoWeekYear,isoWeekNumber,mondayFromIsoWeek,mondayFromBusinessWeek,
     setMerchCalendar,clearMerchCalendar,hasMerchCalendar,merchCalendarMeta,merchCalendarRevision,
-    describe,businessWeekRange,businessMonthRange,previousBusinessMonthRange,weekPair,
+    describe,mappedMerchPeriod,businessWeekRange,businessMonthRange,previousBusinessMonthRange,weekPair,
     bucketKey,bucketLabel,monthLabel,weekLabel
   };
 }));

@@ -12,6 +12,20 @@
   },
   "changes": [
     {
+      "id": "column-merch-calendar",
+      "type": "feature",
+      "module": { "tr": "CP, Siparişler ve Koleksiyon", "en": "CP, Orders and Collection" },
+      "title": {
+        "tr": "Tarih sütunlarında LCW veya global takvim seçimi",
+        "en": "Choose the LCW or global calendar for each date column"
+      },
+      "body": {
+        "tr": "Tarih sütununun başlığına sağ tıklayıp LCW Merch Calendar veya Global Calendar altında Ay ya da Hafta seçin. LCW görünümünde Nisan dönemine giren Mart ve Mayıs günleri de Nisan olarak görünür. Takvimde karşılığı olmayan günler tam tarihle gösterilir. Seçiminiz filtreleri ve kayıtlı tarihleri değiştirmez.",
+        "en": "Right-click a date column header and choose Month or Week under LCW Merch Calendar or Global Calendar. In LCW view, dates in March and May that belong to the April period also appear as April. Dates outside the calendar coverage appear in full. Your choice leaves filters and saved dates unchanged."
+      },
+      "visual": { "kind": "none" }
+    },
+    {
       "id": "warehouse-stage-dates",
       "type": "fix",
       "module": { "tr": "CP ve Siparişler", "en": "CP and Orders" },
