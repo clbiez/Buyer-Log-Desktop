@@ -1,14 +1,29 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Tarih seçicilerde resmî tatiller",
+    "en": "Public holidays in date pickers"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Tarih seçerken resmî tatilleri görebilirsiniz. Türkiye’nin sabit tarihli tam gün tatilleri çevrimdışıyken de işaretlenir.",
+    "en": "You can see public holidays when choosing a date. Türkiye’s fixed-date, full-day holidays are also marked offline."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "public-holidays-all-date-pickers",
+      "type": "fix",
+      "module": { "tr": "Tarih seçiciler", "en": "Date pickers" },
+      "title": {
+        "tr": "Resmî tatiller tüm tarih seçicilerde görünüyor",
+        "en": "Public holidays appear in all date pickers"
+      },
+      "body": {
+        "tr": "Yol görünümünde başlangıç, bitiş ve hedef tarihini seçerken Türkiye’nin ve siparişin üretildiği ülkenin tatillerini görebilirsiniz. Diğer tarih alanlarında da Türkiye’nin resmî tatilleri işaretlenir. Tatil adını görmek için günün üzerine gelin. Tatil günlerini seçmeye devam edebilirsiniz.",
+        "en": "When choosing a start, end or target date in Road view, you can see public holidays in Türkiye and the order’s production country. All other date fields also show Turkish public holidays. Hover over a day to see the holiday name. You can still select these dates."
+      },
+      "visual": { "kind": "none" }
+    }
+  ]
 }

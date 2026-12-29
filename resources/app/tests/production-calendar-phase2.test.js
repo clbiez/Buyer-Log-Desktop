@@ -339,3 +339,23 @@ test('Yol görünümünde Türkiye bantları paylaşılır, üretici Türkiye is
     assert.deepEqual(Array.from(ctx.bandsOf(scope, axis), band => band.level), ['turkey', 'turkey']);
   }
 });
+
+test('takvimde sabit Türkiye tatilleri kaynak kesintisinde de görünür, hesaplar değişmez', async () => {
+  const rt = loadRuntime([{ countryCode: 'TR', year: 2026, ok: true, source: 'unavailable', rows: [] }]);
+  const day = '2026-10-29';
+  rt.calendarDay('', day);
+  await settle();
+  for (const code of ['', 'TR', 'BD']) {
+    const off = rt.calendarDay(code, day);
+    assert.ok(off?.turkey, code || 'genel');
+    assert.match(off.title, /Cumhuriyet Bayramı/);
+  }
+  assert.equal(rt.calendarDay('', '2026-10-28'), null);
+  assert.equal(rt.calendarDay('', '2015-07-15'), null);
+  assert.equal(rt.calendarDay('', '2008-05-01'), null);
+  assert.equal(rt.assess('TR', day).result, null);
+  assert.equal(rt.calendarDay('', day, [], false), null);
+  assert.equal(rt.calendarDay('TR', '2026-08-30').level, 'turkey'); // Pazar
+  assert.equal(rt.calendarDay('TR', '2026-08-30').title.match(/Türkiye/g).length, 1);
+  assert.match(rt.calendarLegendHtml('', [day]), /eksik olabilir/);
+});

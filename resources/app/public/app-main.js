@@ -790,7 +790,6 @@ function renderDateCalendarPopup(){
   const gridStart=new Date(view); gridStart.setDate(1-firstDow);
   const calRuntime=window.BLProductionCalendarRuntime;
   const calCountry=calRuntime?String(_dateCalendarDisplay.dataset.exfCalCountry||''):'';
-  const calActive=calRuntime&&(calCountry||_dateCalendarDisplay.dataset.calTrOnly);
   const calMakers=calCountry?String(_dateCalendarDisplay.dataset.exfCalMakers||'').split('~').filter(Boolean):[];
   let html=`<div class="dateCalendarHead"><button type="button" class="dateCalendarNav" data-cal-nav="-1" aria-label="${calEn?'Previous month':'Önceki ay'}">‹</button><div class="dateCalendarTitle">${(calEn?DATE_CAL_MONTHS_EN:DATE_CAL_MONTHS)[view.getMonth()]} ${view.getFullYear()}</div><button type="button" class="dateCalendarNav" data-cal-nav="1" aria-label="${calEn?'Next month':'Sonraki ay'}">›</button></div>`;
   html+=`<div class="dateCalendarGrid"><div class="dateCalendarWeekHead" title="${calEn?'LCW Merch week / Global (ISO) week':'LCW Merch hafta / Global (ISO) hafta'}">LCW / GLB</div>`;
@@ -812,14 +811,14 @@ function renderDateCalendarPopup(){
       if(isToday) cls.push('today');
       if(isSelected) cls.push('selected');
       // Seçilebilir kalır (uyarı, engel değil); gün adı ve nedeni etikette okunur.
-      const off=calActive?calRuntime.calendarDay(calCountry,iso,calMakers):null;
+      const off=calRuntime?calRuntime.calendarDay(calCountry,iso,calMakers):null;
       if(off)cls.push('calOff');
       const offAttrs=off?` data-cal-off="${off.level}"${off.turkey?' data-cal-tr="1"':''}${off.estimated?' data-cal-estimated="1"':''} title="${escapeHtml(off.title)}"`:'';
       html+=`<button type="button" class="${cls.join(' ')}" data-cal-date="${iso}" ${disabled?'disabled':''} aria-label="${escapeHtml(off?off.title:dateDisplayFromISO(iso))}"${offAttrs}>${day.getDate()}</button>`;
     }
   }
   html+=`</div>`;
-  if(calActive)html+=calRuntime.calendarLegendHtml(calCountry,[toISODate(gridStart),toISODate(new Date(gridStart.getFullYear(),gridStart.getMonth(),gridStart.getDate()+41))]);
+  if(calRuntime)html+=calRuntime.calendarLegendHtml(calCountry,[toISODate(gridStart),toISODate(new Date(gridStart.getFullYear(),gridStart.getMonth(),gridStart.getDate()+41))]);
   html+=`<div class="dateCalendarFoot"><button type="button" data-cal-clear>${calEn?'Clear':'Temizle'}</button><button type="button" data-cal-today>${calEn?'Today':'Bugün'}</button></div>`;
   _dateCalendarPopup.innerHTML=html;
   _dateCalendarPopup.querySelectorAll('[data-cal-nav]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -867,7 +866,7 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>{ if(_dateCalendarPopup) positionDateCalendarPopup(); });
 window.addEventListener('bl:merch-calendar-change',()=>{ if(_dateCalendarPopup) renderDateCalendarPopup(); });
-window.addEventListener('bl:production-calendar-change',()=>{ if(_dateCalendarPopup&&(_dateCalendarDisplay?.dataset.exfCalCountry||_dateCalendarDisplay?.dataset.calTrOnly)) renderDateCalendarPopup(); });
+window.addEventListener('bl:production-calendar-change',()=>{ if(_dateCalendarPopup) renderDateCalendarPopup(); });
 window.addEventListener('scroll',()=>{ if(_dateCalendarPopup) positionDateCalendarPopup(); },true);
 
 function enhanceDateInput(native){
@@ -16248,7 +16247,6 @@ function enterDateEdit(span){
   input.dataset.historySession=`date:${id}:${key}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
   // Üretim ülkesi varsa Ex-F. iki takvimi birleştirir. Diğer alanlarda yalnız Türkiye tatilleri görünür.
   if(kind==='exfactory'){const runtime=window.BLProductionCalendarRuntime,country=runtime?.rowCountry(row,'cp');if(country){input.dataset.exfCalCountry=country;input.dataset.exfCalMakers=runtime.makerKeys(runtime.rowMakers(row,'cp')).join('~');}}
-  if(!input.dataset.exfCalCountry)input.dataset.calTrOnly='1';
   input.value = toISODate(row ? row[key] : null);
   span.replaceWith(input);
   enhanceDateInput(input);

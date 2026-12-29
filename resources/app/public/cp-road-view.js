@@ -421,7 +421,8 @@ function scopeOf(row){
   const runtime=root.BLProductionCalendarRuntime;
   let country='',makers=[];
   try{country=runtime?runtime.rowCountry(row,tableKey):'';makers=runtime?runtime.rowMakers(row,tableKey):[];}catch(_){}
-  const key=country+'|'+(runtime&&country?runtime.makerKeys(makers).join('~'):'');
+  const makerKeys=runtime&&country?runtime.makerKeys(makers).join('~'):'';
+  const key=country+'|'+makerKeys;
   let scope=scopes.get(key);
   if(scope)return scope;
   const days=new Map(),bands=new Map();
@@ -435,7 +436,7 @@ function scopeOf(row){
     }catch(_){out=null;}
     days.set(iso,out);return out;
   };
-  scope={key,country,info,bands,calendar:country?{isOff:iso=>info(iso)}:null};
+  scope={key,country,makerKeys,info,bands,calendar:country?{isOff:iso=>info(iso)}:null};
   scopes.set(key,scope);
   return scope;
 }
@@ -1187,7 +1188,8 @@ function editHtml(state){
   const item=R.BY_ID[state.id],lane=state.lane,d=state.draft,m=lane.road.milestones.find(x=>x.id===state.id)||null;
   const dis=state.saving?' disabled':'';
   const head=item.custom?`<input type="text" data-f="label" maxlength="${R.LIMITS.label}" value="${esc(d.label||'')}" placeholder="${esc(L('Olay adı','Event name'))}" aria-label="${esc(L('Olay adı','Event name'))}"${dis}>`:`<b>${esc(T(item.label))}</b>`;
-  const field=(f,label)=>`<label class="cpRoadPopField"><span>${esc(label)}</span><input type="date" data-f="${f}" value="${esc(d[f]||'')}"${dis}></label>`;
+  const calendar=lane.scope.country?` data-exf-cal-country="${esc(lane.scope.country)}" data-exf-cal-makers="${esc(lane.scope.makerKeys)}"`:'';
+  const field=(f,label)=>`<label class="cpRoadPopField"><span>${esc(label)}</span><input type="date" data-f="${f}"${calendar} value="${esc(d[f]||'')}"${dis}></label>`;
   const dates=item.type==='period'?field('date',L('Başlangıç','Start'))+field('until',L('Bitiş','End')):field('start',L('Başlangıç','Start'))+field('date',L('Bitiş','End'))+field('target',L('Hedef (elle)','Target (manual)'));
   const process=item.lost?`<label class="cpRoadPopField"><span>${esc(L('Süreç','Process'))}</span><select data-f="process"${dis}>${processOptions(lane,d.process)}</select></label>`:'';
   const notePlaceholder=item.lost?L('Gerekçe (ör. numune geç geldi)','Reason (e.g. sample arrived late)'):L('Not / yorum','Note / comment');
