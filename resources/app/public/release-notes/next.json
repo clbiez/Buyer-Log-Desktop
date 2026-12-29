@@ -1,131 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-12-29",
+  "publishedAt": "",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Yol görünümünde süreç takibi ve takvim seçimi",
-    "en": "Process tracking in Road view and calendar options"
+    "tr": "",
+    "en": ""
   },
   "summary": {
-    "tr": "Yol görünümünde süreçler başlangıç tarihine göre sıralanır ve aynı durum etiketlerini kullanır. Tarih sütunları için LCW veya global takvimi seçebilirsiniz. Bu sürüm ayrıca sevkiyat tarihleri, kişisel notlar, ortak kumaşlar ve Capacity Request Excel çıktısındaki tedarikçi adlarıyla ilgili düzeltmeler içerir.",
-    "en": "Road view orders processes by start date and uses consistent status labels. You can choose the LCW or global calendar for date columns. This release also fixes shipment dates, personal notes, shared fabrics and supplier names in Capacity Request exports."
+    "tr": "",
+    "en": ""
   },
-  "changes": [
-    {
-      "id": "cp-road-process-status-order",
-      "type": "improvement",
-      "module": { "tr": "CP ve Siparişler", "en": "CP and Orders" },
-      "title": {
-        "tr": "Yol görünümünde ortak durumlar ve başlangıç tarihine göre sıralama",
-        "en": "Consistent process labels and start date order in Road view"
-      },
-      "body": {
-        "tr": "CP’de Diğer olay dahil tüm süreçlerde Başlangıç, Devam Etmekte ve Bitiş etiketlerini kullanabilirsiniz. Her siparişte en erken başlayan süreç en üstte görünür. Başlangıç tarihini değiştirdiğinizde satırlar yeniden sıralanır.",
-        "en": "All CP processes, including Other events, use Start, In progress and End. The earliest process appears at the top of each order. Changing a start date reorders the rows."
-      },
-      "visual": { "kind": "none" }
-    },
-    {
-      "id": "column-merch-calendar",
-      "type": "feature",
-      "module": { "tr": "CP, Siparişler ve Koleksiyon", "en": "CP, Orders and Collection" },
-      "title": {
-        "tr": "Tarih sütunlarında LCW veya global takvim seçimi",
-        "en": "Choose the LCW or global calendar for each date column"
-      },
-      "body": {
-        "tr": "Tarih sütununun başlığına sağ tıklayıp LCW Merch Calendar veya Global Calendar altında Ay ya da Hafta seçin. LCW görünümünde Nisan dönemine giren Mart ve Mayıs günleri de Nisan olarak görünür. Takvimde karşılığı olmayan günler tam tarihle gösterilir. Seçiminiz filtreleri ve kayıtlı tarihleri değiştirmez.",
-        "en": "Right-click a date column header and choose Month or Week under LCW Merch Calendar or Global Calendar. In LCW view, dates in March and May that belong to the April period also appear as April. Dates outside the calendar coverage appear in full. Your choice leaves filters and saved dates unchanged."
-      },
-      "visual": { "kind": "none" }
-    },
-    {
-      "id": "warehouse-stage-dates",
-      "type": "fix",
-      "module": { "tr": "CP ve Siparişler", "en": "CP and Orders" },
-      "title": {
-        "tr": "Depoya varan yüklemelerin aşama tarihleri görünür kalır",
-        "en": "Shipment dates stay visible after warehouse arrival"
-      },
-      "body": {
-        "tr": "Lojistik akışında her parsiyelin kayıtlı Cut Off, fiili yükleme, ETA ve gümrük tarihlerini depoya girişten sonra da görebilirsiniz. Aynı güne denk gelen aşamalar ayrı ayrı listelenir.",
-        "en": "After warehouse entry, the logistics flow still shows the recorded cut-off, actual loading, ETA and customs dates for each partial shipment. Stages on the same day are listed separately."
-      },
-      "visual": { "kind": "none" }
-    },
-    {
-      "id": "personal-order-note-save",
-      "type": "fix",
-      "module": {
-        "tr": "CP ve Siparişler",
-        "en": "CP and Orders"
-      },
-      "title": {
-        "tr": "Yerel depolama doluyken kişisel not ekleyebilirsiniz",
-        "en": "Save private notes even when local storage is full"
-      },
-      "body": {
-        "tr": "Kişisel notunuz hesabınıza kaydedildiğinde pencere kapanır. Kayıt başarısız olursa taslağınız açık kalır ve yeniden deneyebilirsiniz.",
-        "en": "The editor closes when your private note is saved to your account. If the save fails, your draft stays open so you can try again."
-      },
-      "visual": { "kind": "none" }
-    },
-    {
-      "id": "shared-set-fabric",
-      "type": "improvement",
-      "module": {
-        "tr": "Koleksiyon, CP, Siparişler ve Sunum Stüdyosu",
-        "en": "Collection, CP, Orders and Presentation Studio"
-      },
-      "title": {
-        "tr": "Takımın ortak kumaşı A+B olarak görünür",
-        "en": "Matching set fabrics appear once under A+B"
-      },
-      "body": {
-        "tr": "A ve B aynı kumaşı kullanıyorsa tablolarda, alt detaylarda ve sunumlarda kumaş bilgisi bir kez gösterilir. Farklı kumaşlar ayrı kalır. Parçaları ayrı ayrı düzenleyebilir ve filtreleyebilirsiniz.",
-        "en": "When A and B use the same fabric, tables, detail reports and presentations show its details once. Different fabrics stay separate. You can still edit and filter each piece individually."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "capacity-collection-supplier",
-      "type": "improvement",
-      "module": {
-        "tr": "Koleksiyon · Capacity Request Excel",
-        "en": "Collection · Capacity Request Excel"
-      },
-      "title": {
-        "tr": "Supplier Name sütununda lisansör ve üretici",
-        "en": "Licensor and manufacturer in Supplier Name"
-      },
-      "body": {
-        "tr": "Koleksiyon’dan oluşturulan Capacity Request dosyasında onaylı üretici, onay yoksa en düşük geçerli teklifi veren üretici yazılır. Licensor boşsa veya DTR ise yalnızca üretici görünür. Diğer lisansörlerin adı üreticiden önce yazılır.",
-        "en": "Capacity Request exports from Collection show the confirmed manufacturer or, if none is confirmed, the manufacturer with the lowest valid quote. A blank or DTR Licensor leaves only the manufacturer name. Other licensors appear before the manufacturer."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "capacity-supplier-name",
-      "type": "fix",
-      "module": {
-        "tr": "Capacity Request Excel",
-        "en": "Capacity Request Excel"
-      },
-      "title": {
-        "tr": "Aynı üretici adı yalnızca bir kez yazılır",
-        "en": "Matching manufacturer names appear only once"
-      },
-      "body": {
-        "tr": "Manufacturer ve Sub Manufacturer aynıysa Excel’deki Supplier Name sütununda yalnızca Manufacturer değeri görünür. Adlar farklıysa aralarında eğik çizgiyle birlikte yazılır.",
-        "en": "When Manufacturer and Sub Manufacturer match, the Supplier Name column in Excel shows only the Manufacturer value. Different names still appear together, separated by a slash."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    }
-  ]
+  "changes": []
 }
