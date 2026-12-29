@@ -168,7 +168,12 @@
   var ROLE_DEFAULTS_KEY='bl.user.'+uid+'.__roleWorkspaceDefaults.v1';
   var roleDefaults={};
   try{roleDefaults=JSON.parse(native.getItem(ROLE_DEFAULTS_KEY)||'{}')||{};}catch(_){roleDefaults={};}
-  function readMeta(){try{return JSON.parse(native.getItem(META_KEY)||'{}')||{}}catch(_){return{}}}
+  function readMeta(){
+    try{
+      var data=JSON.parse(native.getItem(META_KEY)||'{}');
+      return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+    }catch(_){return {};}
+  }
   function writeMeta(meta){try{native.setItem(META_KEY,JSON.stringify(meta))}catch(_){}}
   var pending={},pushTimer=null,activePushes=[];
   // Sunucuda başka bir akışla (Ön Ayar Paylaşımı) yazılmış ve sayfa yenilenene
@@ -209,9 +214,59 @@
     global.addEventListener('pagehide',function(){ if(pushTimer){if(typeof global.clearTimeout==='function')global.clearTimeout(pushTimer);flushPush();} });
   }
 
+  // Kişisel notun kalıcı kopyası hesaptadır. Kota dolduğunda yalnızca
+  // önbelleğe sığmayan notları bu oturumun belleğinde tut.
+  var notePrefix='bl.privateOrderNotes.v1.', noteFallback=new Map();
+  var storageOwner=String(ctx.id||''), noteRevision=0, confirmedNotes=new Map();
+  function mirrorNote(key,value){
+    try{
+      if(value===null)native.removeItem(actual(key));
+      else native.setItem(actual(key),value);
+      noteFallback.delete(key);
+    }catch(error){
+      var firstFailure=!noteFallback.size;
+      noteFallback.set(key,value);
+      // Eski kopyayı yeni zaman damgasıyla tekrar göndermeyelim.
+      try{native.removeItem(actual(key));}catch(_){}
+      if(!firstFailure)return;
+      var code=error.name==='QuotaExceededError'?'QuotaExceededError':'StorageError';
+      console.warn('[private-note] cache',code);
+      global.BLPerf?.mark?.('PRIVATE_NOTE_CACHE_'+code.toUpperCase());
+    }
+  }
+  async function savePrivateNote(key,value,owner){
+    if(!owner||owner==='anonymous'||owner!==storageOwner||owner!==global.BL_USER_CONTEXT?.id||
+       !key.startsWith(notePrefix)||adopted[key])throw new Error('NOTE_OWNER_CHANGED');
+    var stamp=new Date().toISOString();
+    var body={expectedOwner:owner,confirmOnly:true};
+    if(value)body.entries={[key]:{value:value,updatedAt:stamp}};
+    else body.keys=[key];
+    var response=await fetch(value?'/api/user-preferences':'/api/user-preferences/delete',{
+      signal:global.AbortSignal?.timeout?.(30000),
+      method:value?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    });
+    if(!response.ok)throw new Error('HTTP_'+response.status);
+    var result=await response.json();
+    if(!result?.ok||!result.updatedAt||(value&&!Array.isArray(result.rejected)))throw new Error('NOTE_UNCONFIRMED');
+    if(result.rejected?.length)throw new Error('NOTE_REJECTED_'+result.rejected[0].reason);
+    delete pending[key];
+    confirmedNotes.set(key,++noteRevision);
+    mirrorNote(key,value||null);
+    var meta=readMeta();
+    if(value)meta[key]=stamp;else delete meta[key];
+    writeMeta(meta);
+  }
+
   var api={
+    savePrivateNote:savePrivateNote,
     flushPending:flushPush,
-    getItem:function(key){var personal=native.getItem(actual(key));if(personal!=null)return personal;var inherited=roleDefaults[String(key)];return inherited&&inherited.value!=null?String(inherited.value):null;},
+    getItem:function(key){
+      if(noteFallback.has(key))return noteFallback.get(key);
+      var personal=native.getItem(actual(key));
+      if(personal!=null)return personal;
+      var inherited=roleDefaults[String(key)];
+      return inherited&&inherited.value!=null?String(inherited.value):null;
+    },
     setItem:function(key,value){
       if(adopted[String(key)])return;
       var result=native.setItem(actual(key),String(value));
@@ -259,10 +314,13 @@
        o kazanır. Yerel taraf daha yeniyse sunucuya gönderilir, böylece bu
        tarayıcıda yazılmış notlar diğerlerine de geçer. */
     hydrate:function(){
+      // Bu okuma sürerken onaylanan bir notu eski yanıtla geri alma.
+      var revision=noteRevision;
+      function justSaved(key){return confirmedNotes.get(key)>revision;}
       return fetch('/api/user-preferences',{headers:{'Accept':'application/json'}})
         .then(function(res){return res.ok?res.json():null})
         .then(function(data){
-          if(!data||!data.entries)return {applied:0,pushed:0};
+          if(!data||!data.entries||(data.ownerId&&data.ownerId!==storageOwner))return {applied:0,pushed:0};
           roleDefaults=data.roleDefaults&&typeof data.roleDefaults==='object'?data.roleDefaults:{};
           try{native.setItem(ROLE_DEFAULTS_KEY,JSON.stringify(roleDefaults));}catch(_){}
           var meta=readMeta(),applied=0,push={};
@@ -274,19 +332,28 @@
           var deletions=data.deletions&&typeof data.deletions==='object'?data.deletions:{};
           Object.keys(deletions).forEach(function(key){
             if(!synced(key)||data.entries[key])return;
+            if(justSaved(key))return;
             var stamp=String(deletions[key]||''),localStamp=meta[key]||'';
             if(localStamp&&stamp&&localStamp>stamp)return;
-            native.removeItem(actual(key));
+            if(key.startsWith(notePrefix)){
+              if(api.getItem(key)!=null)applied++;
+              mirrorNote(key,null);
+            }else native.removeItem(actual(key));
             delete meta[key];
             delete pending[key];
           });
           Object.keys(data.entries).forEach(function(key){
-            if(!synced(key))return;
+            if(!synced(key)||justSaved(key))return;
             var remote=data.entries[key]||{},localStamp=meta[key]||'';
-            var localValue=native.getItem(actual(key));
+            var localValue=noteFallback.has(key)?noteFallback.get(key):native.getItem(actual(key));
             if(localValue==null||!localStamp||String(remote.updatedAt||'')>localStamp){
               if(remote.value!=null&&remote.value!==localValue){
-                native.setItem(actual(key),String(remote.value));
+                if(key.startsWith(notePrefix))mirrorNote(key,String(remote.value));
+                else try{native.setItem(actual(key),String(remote.value));}
+                catch(error){
+                  if(error.name==='QuotaExceededError')return;
+                  throw error;
+                }
                 meta[key]=String(remote.updatedAt||new Date().toISOString());
                 applied++;
               }
@@ -297,6 +364,7 @@
           // Sunucuda hiç olmayan yerel anahtarlar da yukarı taşınır.
           Object.keys(meta).forEach(function(key){
             if(!synced(key)||data.entries[key])return;
+            if(justSaved(key))return;
             // Silinmiş anahtar yalnız silmeden sonra yazıldıysa geri gider.
             var tombstone=String(deletions[key]||'');
             if(tombstone&&!(String(meta[key]||'')>tombstone))return;

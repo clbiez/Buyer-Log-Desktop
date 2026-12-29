@@ -12,6 +12,23 @@
   },
   "changes": [
     {
+      "id": "personal-order-note-save",
+      "type": "fix",
+      "module": {
+        "tr": "CP ve Siparişler",
+        "en": "CP and Orders"
+      },
+      "title": {
+        "tr": "Yerel depolama doluyken kişisel not ekleyebilirsiniz",
+        "en": "Save private notes even when local storage is full"
+      },
+      "body": {
+        "tr": "Kişisel notunuz hesabınıza kaydedildiğinde pencere kapanır. Kayıt başarısız olursa taslağınız açık kalır ve yeniden deneyebilirsiniz.",
+        "en": "The editor closes when your private note is saved to your account. If the save fails, your draft stays open so you can try again."
+      },
+      "visual": { "kind": "none" }
+    },
+    {
       "id": "shared-set-fabric",
       "type": "improvement",
       "module": {
