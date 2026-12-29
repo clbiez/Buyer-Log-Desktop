@@ -4364,7 +4364,7 @@ app.get('/api/user-preferences', async (req, res) => {
   /* deletions: AÇIKÇA SİLİNMİŞ anahtarlar ve silinme zamanı. Tarayıcı bunu
      görmeden, kendi yerel kopyasını "sunucuda eksik" sanıp geri gönderiyor ve
      silinen kişisel Horizon diriliyordu. */
-  res.set('Cache-Control', 'no-store').json({ ok: true, entries: store.entries, deletions: store.deletions || {}, roleDefaults, roleDefaultRole: req.currentUser.systemRole, updatedAt: store._updatedAt, syncedPrefixes: userPreferences.SYNCED_PREFIXES });
+  res.set('Cache-Control', 'no-store').json({ ok: true, ownerId, entries: store.entries, deletions: store.deletions || {}, roleDefaults, roleDefaultRole: req.currentUser.systemRole, updatedAt: store._updatedAt, syncedPrefixes: userPreferences.SYNCED_PREFIXES });
   } catch (err) { apiError(res, err, 'Kişisel veriler okunamadı.'); }
 });
 function assertPreferenceOwner(req, ownerId) {
@@ -4373,18 +4373,27 @@ function assertPreferenceOwner(req, ownerId) {
   req.currentUser=profile;
   return profile;
 }
+// Başka sekmede oturum değişmişse eski düzenleyicinin yazmasını engelle.
+// Hedef her zaman sunucudaki oturumdur.
+function checkPreferenceSession(req, ownerId) {
+  if (req.body?.expectedOwner !== undefined && req.body.expectedOwner !== ownerId) {
+    throw Object.assign(new Error('USER_PREFS_FORBIDDEN'), { code:'USER_PREFS_FORBIDDEN', statusCode:403 });
+  }
+}
 app.put('/api/user-preferences', express.json({ limit: '12mb' }), async (req, res) => {
   try {
     const ownerId=req.currentUser.id;
+    checkPreferenceSession(req, ownerId);
     const saved = await userPreferences.mergeAsync(ownerId, req.body && req.body.entries,{assertAuthority:()=>assertPreferenceOwner(req,ownerId)});
-    res.json({ ok: true, entries: saved.entries, updatedAt: saved._updatedAt, rejected: saved.rejected });
+    res.json({ ok: true, entries: req.body?.confirmOnly === true ? undefined : saved.entries, updatedAt: saved._updatedAt, rejected: saved.rejected });
   } catch (err) { apiError(res, err, 'Kişisel veriler kaydedilemedi.'); }
 });
 app.post('/api/user-preferences/delete', express.json({ limit: '256kb' }), async (req, res) => {
   try {
     const ownerId=req.currentUser.id;
+    checkPreferenceSession(req, ownerId);
     const saved = await userPreferences.removeKeysAsync(ownerId, req.body && req.body.keys,{assertAuthority:()=>assertPreferenceOwner(req,ownerId)});
-    res.json({ ok: true, entries: saved.entries, updatedAt: saved._updatedAt });
+    res.json({ ok: true, entries: req.body?.confirmOnly === true ? undefined : saved.entries, updatedAt: saved._updatedAt });
   } catch (err) { apiError(res, err, 'Kişisel veriler silinemedi.'); }
 });
 const USER_WORKSPACE_MODULES = new Set(['default','overview','cp','orders','backlog','lfl','priceanalysis','collections','oab','intake','quotations','reports','dashboard']);

@@ -17,10 +17,11 @@
     var key=keyFor(lineKey);
     return key&&storage&&typeof storage.getItem==='function'?String(storage.getItem(key)||''):'';
   }
-  function write(storage,lineKey,value){
+  function write(storage,lineKey,value,owner){
     var key=keyFor(lineKey),text=String(value==null?'':value).trim();
     if(!key||!storage||typeof storage.setItem!=='function'||typeof storage.removeItem!=='function')throw new Error('Personal note storage is unavailable.');
     if(text.length>LIMIT)throw new Error('Personal note is too long.');
+    if(owner)return storage.savePrivateNote(key,text,owner).then(function(){return text;});
     if(text)storage.setItem(key,text);else storage.removeItem(key);
     return text;
   }
@@ -67,15 +68,59 @@
     doc.body.appendChild(modal);
     root.BLMotionPlus&&root.BLMotionPlus.play&&root.BLMotionPlus.play('overlay',modal.querySelector('.modalCard'));
     var area=modal.querySelector('textarea');
-    area.value=initial;
-    var close=function(){modal.remove();if(previousFocus&&previousFocus.isConnected&&previousFocus.focus)previousFocus.focus();};
-    var save=function(){
-      // Owner and row identity are captured by a rendered, current table cell.
-      if(owner!==String(root.BL_USER_CONTEXT&&root.BL_USER_CONTEXT.id||'')){
+    var draftKey='bl.user.'+encodeURIComponent(owner)+'.draft.'+keyFor(key);
+    var hint=modal.querySelector('.noteEditorHint'), saveButton=modal.querySelector('.notesEditorSave');
+    var saving=false, draft=null;
+    hint.setAttribute('role','status');
+    try{draft=root.sessionStorage.getItem(draftKey);}catch(_){}
+    area.value=draft===null?initial:draft;
+    if(draft!==null)hint.textContent=words(en,'Kaydedilmemiş taslak geri yüklendi. Taslağı silmek için Vazgeç’e basın.','Unsaved draft restored. Select Cancel to discard it.');
+    function discardDraft(){try{root.sessionStorage.removeItem(draftKey);}catch(_){}}
+    function close(){
+      if(saving)return;
+      modal.remove();
+      if(previousFocus&&previousFocus.isConnected&&previousFocus.focus)previousFocus.focus();
+    }
+    function report(stage,error){
+      // Tarayıcı hatasının metni anahtar veya özel içerik barındırabilir.
+      var reason=String(error?.message||'');
+      var code=/^(HTTP_\d{3}|NOTE_OWNER_CHANGED|NOTE_UNCONFIRMED|NOTE_REJECTED_(deleted|stale|too-large|not-synced))$/.test(reason)
+        ?reason:(['TypeError','TimeoutError','SyntaxError','QuotaExceededError','SecurityError'].includes(error?.name)?error.name:'Error');
+      console.warn('[private-note]',stage,code);
+      root.BLPerf?.mark?.('PRIVATE_NOTE_'+stage+'_'+code.toUpperCase().replace(/-/g,'_'));
+    }
+    function setSaving(busy){
+      saving=busy;
+      area.readOnly=busy;
+      saveButton.disabled=busy;
+      modal.querySelector('.notesEditorCancel').disabled=busy;
+      modal.querySelector('.notesEditorClose').disabled=busy;
+    }
+    async function save(){
+      if(saving)return;
+      if(owner!==String(root.BL_USER_CONTEXT?.id||'')){
         root.alert(words(en,'Kullanıcı değişti. Notu yeniden açın.','The user changed. Reopen the note.'));return;
       }
+      setSaving(true);
+      hint.textContent=words(en,'Kaydediliyor…','Saving…');
+      // Sekme yenilenirse bile yalnızca bu kullanıcı ve satır için geri yükle.
+      try{root.sessionStorage.setItem(draftKey,area.value);}catch(error){report('DRAFT',error);}
       try{
-        var value=write(root.BLStorage,key,area.value);
+        var value=await write(root.BLStorage,key,area.value,owner);
+      }catch(error){
+        report('SAVE',error);
+        hint.textContent=error.message==='HTTP_413'
+          ?words(en,'Hesabınızın kişisel veri sınırı doldu. Taslağınız açık.','Your account has reached its personal data limit. Your draft is still open.')
+          :words(en,'Not kaydedilemedi. Taslağınız açık. Yeniden deneyin.','The note could not be saved. Your draft is still open. Please try again.');
+        return;
+      }finally{
+        setSaving(false);
+        if(value===undefined)area.focus();
+      }
+      discardDraft();
+      // Onaylanmış kayıt, hücre yenilenemese de geçerlidir.
+      try{
+        if(owner!==String(root.BL_USER_CONTEXT?.id||''))return;
         doc.querySelectorAll('[data-bl-private-note-key]').forEach(function(other){
           if(other.dataset.blPrivateNoteKey!==key)return;
           var otherEn=other.dataset.blPrivateNoteLang==='en';
@@ -86,14 +131,14 @@
           other.setAttribute('aria-label',title+': '+preview);
           var label=other.querySelector('.noteCellText');if(label)label.textContent=preview;
         });
-        close();
-      }catch(error){
-        root.alert(words(en,'Not kaydedilemedi. Kişisel depolama alanını kontrol edin.','The note could not be saved. Check personal storage.'));
-      }
-    };
+      }catch(error){report('RENDER',error);}
+      finally{close();}
+    }
     modal.querySelector('.notesEditorClose').addEventListener('click',close);
-    modal.querySelector('.notesEditorCancel').addEventListener('click',close);
-    modal.querySelector('.notesEditorSave').addEventListener('click',save);
+    modal.querySelector('.notesEditorCancel').addEventListener('click',function(){
+      if(!saving){discardDraft();close();}
+    });
+    saveButton.addEventListener('click',save);
     modal.addEventListener('click',function(event){if(event.target===modal)close();});
     modal.addEventListener('keydown',function(event){
       if(event.key==='Escape'){event.preventDefault();close();}
