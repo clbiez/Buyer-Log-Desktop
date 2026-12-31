@@ -61,7 +61,7 @@
     { key:'exFactory', tr:'Ex-Factory (güncel)', en:'Ex-Factory (current)' },
     { key:'antrepo', tr:'Antrepo Giriş', en:'Warehouse Arrival' },
     { key:'retail', tr:'Retail Depo', en:'Retail Warehouse' },
-    { key:'inStore', tr:'In-Store', en:'In-Store' },
+    { key:'inStore', tr:'MB', en:'MB' },
   ]);
   /* Delivery engine yüklenmemişse kullanılan şablon anahtarları; engine
      yüklüyse onun FIELDS sözlüğü esas alınır. */

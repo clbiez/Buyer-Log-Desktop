@@ -57,7 +57,7 @@ const FIELDS = Object.freeze([
   { header: 'Renk Kod', key: 'ccode', tr: 'Renk kodu', en: 'Colour code', type: 'text' },
   { header: 'Sipariş Kod', key: 'ocode', tr: 'Sipariş kodu', en: 'Order code', type: 'number' },
   { header: 'Retail Depo Tarih Yıl Ay Gün', key: 'retail', tr: 'Retail depo tarihi', en: 'Retail warehouse date', type: 'date' },
-  { header: 'Model Bütçe Tarih Yıl Ay Gün', key: 'mb', tr: 'In-store (model bütçe) tarihi', en: 'In-store (model budget) date', type: 'date' },
+  { header: 'Model Bütçe Tarih Yıl Ay Gün', key: 'mb', tr: 'MB (model bütçe) tarihi', en: 'MB (model budget) date', type: 'date' },
   { header: 'Sipariş Yerleştirme MerchTarih', key: 'opd', tr: 'Sipariş yerleştirme tarihi', en: 'Order placement date', type: 'date' },
   { header: 'Kumaş Kategorisi', key: 'fabricCategory', tr: 'Kumaş kategorisi', en: 'Fabric category', type: 'text' },
   { header: 'Kumaşçı', key: 'fabricSupplier', tr: 'Kumaşçı', en: 'Fabric supplier', type: 'text' },

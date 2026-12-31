@@ -453,7 +453,7 @@ function* finalizeParsedSheetsSteps(eligible) {
   if (skippedMissingDimensions) warnings.push(`${skippedMissingDimensions} satır MAG, MMYG, Klasman, Sezon, Üretici, Ülke, Buying Group veya Buyer alanlarından biri ya da karşılaştırma tarih alanlarının tamamı boş olduğu için dışarıda bırakıldı.`);
   if (missingMainFabricSheets) warnings.push(`${missingMainFabricSheets} ASAS sonucunda "Ana Kumaş Mı" alanı bulunamadı; LFL kumaş bilgileri uygulanmadı. Alanı ana ASAS bağlantısında eşleyin.`);
   if (ignoredNonMainFabricRows) warnings.push(`${ignoredNonMainFabricRows} yan kumaş satırı Ana Kumaş Mı = 0 olduğu için kumaş detaylarında dikkate alınmadı.`);
-  if (!rows.some(r => r.inStore)) warnings.push('In-Store tarih sütunu bulunamadı veya tarihler okunamadı; dönem karşılaştırması sezon bazında çalışacaktır.');
+  if (!rows.some(r => r.inStore)) warnings.push('MB tarih sütunu bulunamadı veya tarihler okunamadı; dönem karşılaştırması sezon bazında çalışacaktır.');
   // Boyut listeleri anahtar sırası korunarak tek tek üretilir; aralarda yield edilir.
   const dimensions = {};
   for (const [name, field] of LFL_DIMENSION_FIELDS) {

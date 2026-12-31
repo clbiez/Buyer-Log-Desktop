@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-19",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Buyer Log genelinde In-Store yerine MB",
+    "en": "MB instead of In-Store across Buyer Log"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "In-Store tarihi tüm ekranlarda “MB” (Model Bütçe) olarak yazılır; Endeksmatik’te “RETAIL Depo” görünür. Excel’den okuma değişmedi.",
+    "en": "The In-Store date reads “MB” (Model Budget) on every screen; Endeksmatik shows “RETAIL Depo”. Excel import is unchanged."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "in-store-reads-mb-everywhere",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog · CP Tracker · Koleksiyon · Raporlar",
+        "en": "Backlog · CP Tracker · Collection · Reports"
+      },
+      "title": {
+        "tr": "Buyer Log genelinde In-Store yerine MB",
+        "en": "MB instead of In-Store across Buyer Log"
+      },
+      "body": {
+        "tr": "In-Store tarihi artık her ekranda “MB” (Model Bütçe) olarak yazılır: Backlog tarih aralığı filtresi, CP Tracker sütunu ve içe aktarma alanı, CP Genel Bakış hedef seçimi, Koleksiyon dönemi mesajları, teslim analizi, backlog raporlarının aşama adları, otomasyon alanları ve teklif ekranı dahil. Endeksmatik’teki uyarı ve sonuçlarda In Store yerine “RETAIL Depo” görünür. Excel’den okuma değişmedi: “In Store” ya da “In-Store” başlıklı dosyalar eskisi gibi tanınır.",
+        "en": "The In-Store date now reads “MB” (Model Budget) on every screen: the Backlog date range filter, the CP Tracker column and import field, the CP Overview target choice, Collection period messages, delivery analysis, backlog report stage names, automation fields and the quotation screen. Endeksmatik warnings and results show “RETAIL Depo” instead of In Store. Excel import is unchanged: files with “In Store” or “In-Store” headers are recognised as before."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

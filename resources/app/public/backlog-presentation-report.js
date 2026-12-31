@@ -287,7 +287,7 @@
       { key:'exFactory', color:'var(--chart-1)', tr:'Ex-Factory (yüklenmesi beklenen)', en:'Ex-Factory (expected loads)' },
       { key:'antrepo', color:'var(--chart-3)', tr:'Antrepo girişi', en:'Warehouse arrival' },
       { key:'retail', color:'var(--chart-7)', tr:'Retail depo', en:'Retail warehouse' },
-      { key:'inStore', color:'var(--chart-2)', tr:'In-Store', en:'In-Store' },
+      { key:'inStore', color:'var(--chart-2)', tr:'MB', en:'MB' },
     ];
     const W = 900, H = 300, l = 60, r = 16, t = 16, b = 34, iw = W - l - r, ih = H - t - b;
     const maxP = niceMax(Math.max(1, ...proj.series.map(x => x.total)));

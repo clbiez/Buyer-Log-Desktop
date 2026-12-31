@@ -728,7 +728,7 @@
     const missing = [
       ['exFactory', L('Ex-Factory tarihi', 'Ex-Factory date')],
       ['retail', L('Retail Depo tarihi', 'Retail date')],
-      ['inStore', L('In Store tarihi', 'In Store date')],
+      ['inStore', L('MB tarihi', 'MB date')],
       ['orderDate', L('Sipariş tarihi', 'Order date')],
       ['transitRule', L('Yol süresi kuralı', 'Transit rule')],
     ].filter(([key]) => quality.missing[key]).map(([key, label]) =>
@@ -924,7 +924,7 @@
     const warnings = attentionWarningKeys(item);
     if (!warnings.length) return;
     const targetType = state.settings.targetType === 'inStore' ? 'inStore' : 'retail';
-    const targetLabel = targetType === 'inStore' ? 'In Store' : L('Retail Depo', 'Retail');
+    const targetLabel = targetType === 'inStore' ? L('MB', 'MB') : L('Retail Depo', 'Retail');
     const targetExpiry = attentionExclusionExpiry('target', item);
     const tomorrow = attentionTomorrowDateText();
     const modal = document.createElement('div');
@@ -1057,7 +1057,7 @@
         <th>${esc(L('Uyarı', 'Warning'))}</th><th>${esc(L('Bitiş', 'Until'))}</th><th>${esc(L('Not', 'Note'))}</th><th></th>
       </tr></thead><tbody>${rows.map(exclusion => `<tr>
         <td><b>${esc(exclusion.orderCode || '—')}</b><small>${esc([exclusion.modelName, exclusion.colourCode].filter(Boolean).join(' · '))}</small></td>
-        <td>${esc(exclusion.targetType === 'inStore' ? 'In Store' : L('Retail Depo', 'Retail'))}</td>
+        <td>${esc(exclusion.targetType === 'inStore' ? L('MB', 'MB') : L('Retail Depo', 'Retail'))}</td>
         <td><span class="cpaPill">${esc(exclusion.scope === ATTENTION_EXCLUSION_SCOPE.ORDER ? L('Sipariş', 'Order') : L('Uyarı', 'Warning'))}</span></td>
         <td>${esc(exclusion.scope === ATTENTION_EXCLUSION_SCOPE.ORDER ? L('Tüm uyarılar', 'All warnings') : attentionWarningLabel(exclusion.reasonCode))}</td>
         <td>${esc(attentionExclusionUntilText(exclusion))}${exclusion.createdBy ? `<small>${esc(L('Hariç tutan', 'Excluded by'))}: ${esc(exclusion.createdBy)}</small>` : ''}</td>
@@ -3159,7 +3159,7 @@
           <div class="cpaStudioHeaderRight">
             <div class="cpaSeg" role="group" aria-label="${esc(L('Hedef tarih', 'Target date'))}">
               <button type="button" data-cpa-studio-target="retail" class="${state.settings.targetType !== 'inStore' ? 'is-on' : ''}">${esc(L('Retail Depo', 'Retail'))}</button>
-              <button type="button" data-cpa-studio-target="inStore" class="${state.settings.targetType === 'inStore' ? 'is-on' : ''}">${esc(L('In Store', 'In Store'))}</button>
+              <button type="button" data-cpa-studio-target="inStore" class="${state.settings.targetType === 'inStore' ? 'is-on' : ''}">${esc(L('MB', 'MB'))}</button>
             </div>
             <button type="button" class="cpaIconBtn" data-cpa-studio-close aria-label="${esc(L('Kapat', 'Close'))}">×</button>
           </div>
