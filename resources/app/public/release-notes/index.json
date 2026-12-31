@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.56",
+      "publishedAt": "2026-12-31",
+      "title": {
+        "tr": "Yol görünümünde tekrarlanan adımlar, özel etiketler ve tatiller",
+        "en": "Repeated steps, custom labels and holidays in Road view"
+      },
+      "stats": {
+        "features": 2,
+        "improvements": 0,
+        "fixes": 1
+      },
+      "file": "release-notes/8.0.56/release.json"
+    },
+    {
       "version": "8.0.55",
       "publishedAt": "2026-12-29",
       "title": {

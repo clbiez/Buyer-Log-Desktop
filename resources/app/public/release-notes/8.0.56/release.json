@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.56",
+  "channel": "stable",
+  "publishedAt": "2026-12-31",
+  "title": {
+    "tr": "Yol görünümünde tekrarlanan adımlar, özel etiketler ve tatiller",
+    "en": "Repeated steps, custom labels and holidays in Road view"
+  },
+  "summary": {
+    "tr": "Aynı süreç için yeni bir adım ekleyebilir, ret durumunu işaretleyebilir ve kendi etiketlerinizi başka siparişlerde kullanabilirsiniz. Tüm tarih seçicilerde Türkiye’nin resmî tatilleri de görünür.",
+    "en": "Add another step for the same process, mark a rejection and reuse your labels on other orders. All date pickers also show Turkish public holidays."
+  },
+  "stats": {
+    "features": 2,
+    "improvements": 0,
+    "fixes": 1
+  },
+  "changes": [
+    {
+      "id": "cp-road-repeat-and-reject",
+      "type": "feature",
+      "module": {
+        "tr": "CP ve Siparişler",
+        "en": "CP and Orders"
+      },
+      "title": {
+        "tr": "Her denemenin tarihi ve sonucu ayrı tutulur",
+        "en": "Each attempt keeps its own dates and outcome"
+      },
+      "body": {
+        "tr": "CP’de ilk PPS için Reddedildi seçin. Taş ekle menüsünden 2. PPS ile yeni bir adım açın. İlk kaydın tarihleri, notu ve geçmişi korunur. Reddedilen adımları Yol görünümünde filtreleyebilirsiniz.",
+        "en": "Mark the first PPS as Rejected in CP. Choose 2. PPS under Add milestone to start a new step. The first entry keeps its dates, note and history. You can filter Road view for rejected steps."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-road-personal-labels",
+      "type": "feature",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "Kendi süreç etiketlerinizi oluşturun",
+        "en": "Create your own process labels"
+      },
+      "body": {
+        "tr": "Taş ekle menüsünde Özel etiketler bölümüne bir ad yazıp Etiket ekle’ye basın. Etiketi farklı siparişlerde veya aynı siparişte tekrar kullanabilirsiniz. Listenizden kaldırdığınız etiketler kayıtlı adımlarda görünmeye devam eder.",
+        "en": "Enter a name under Custom labels in the Add milestone menu and choose Add label. Reuse it on other orders or more than once on the same order. Removing it from your list preserves existing steps."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "public-holidays-all-date-pickers",
+      "type": "fix",
+      "module": {
+        "tr": "Tarih seçiciler",
+        "en": "Date pickers"
+      },
+      "title": {
+        "tr": "Resmî tatiller tüm tarih seçicilerde görünüyor",
+        "en": "Public holidays appear in all date pickers"
+      },
+      "body": {
+        "tr": "Yol görünümünde başlangıç, bitiş ve hedef tarihini seçerken Türkiye’nin ve siparişin üretildiği ülkenin tatillerini görebilirsiniz. Diğer tarih alanlarında da Türkiye’nin resmî tatilleri işaretlenir. Tatil adını görmek için günün üzerine gelin. Tatil günlerini seçmeye devam edebilirsiniz.",
+        "en": "When choosing a start, end or target date in Road view, you can see public holidays in Türkiye and the order’s production country. All other date fields also show Turkish public holidays. Hover over a day to see the holiday name. You can still select these dates."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}
